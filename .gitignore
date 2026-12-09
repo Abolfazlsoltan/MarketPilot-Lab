@@ -5,3 +5,8 @@ __pycache__/
 *.db
 .pytest_cache/
 .DS_Store
+
+# Build outputs
+build/
+dist/
+*.spec
