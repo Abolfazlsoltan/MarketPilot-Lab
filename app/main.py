@@ -1,64 +1,62 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
 from app.market import fetch_market_snapshot
-from app.indicators import analyze_candles
-from app.paper import PaperPortfolio
 
 load_dotenv()
-app = FastAPI(title=os.getenv("APP_NAME", "MarketPilot Lab"), version="0.1.0")
-portfolio = PaperPortfolio()
-DEFAULT_SYMBOLS = [s.strip() for s in os.getenv("DEFAULT_SYMBOLS", "BTC/USDT,ETH/USDT,SOL/USDT").split(",") if s.strip()]
-app.mount("/static", StaticFiles(directory="frontend"), name="static")
-
-class TradeRequest(BaseModel):
-    symbol: str
-    price: float = Field(gt=0)
-    amount: float = Field(gt=0)
+ROOT = Path(__file__).resolve().parent.parent
+FRONTEND = ROOT / "frontend"
+app = FastAPI(title=os.getenv("APP_NAME", "MarketPilot Lab"), version="0.2.0")
+DEFAULT_SYMBOLS = [s.strip().upper() for s in os.getenv("DEFAULT_SYMBOLS", "BTC/USDT,ETH/USDT,BNB/USDT,SOL/USDT,XRP/USDT,ADA/USDT,DOGE/USDT,AVAX/USDT,LINK/USDT,DOT/USDT").split(",") if s.strip()]
+TIMEFRAMES = {"1h", "4h", "1d"}
+app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
 
 @app.get("/")
 async def home():
-    return FileResponse("frontend/index.html")
+    return FileResponse(FRONTEND / "index.html")
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "app": "MarketPilot Lab", "mode": "paper"}
+    return {"status":"ok","app":"MarketPilot Lab","version":"0.2.0","portfolio_storage":"browser-localStorage","trading_mode":"paper_only"}
+
+def check_timeframe(value: str):
+    if value not in TIMEFRAMES:
+        raise HTTPException(400, "Unsupported timeframe. Use 1h, 4h or 1d.")
+    return value
 
 @app.get("/api/scan")
-async def scan(symbols: str | None = None, timeframe: str = "1h"):
-    selected = [s.strip().upper() for s in symbols.split(",")] if symbols else DEFAULT_SYMBOLS
-    if not selected or len(selected) > 30:
-        raise HTTPException(400, "Provide between 1 and 30 symbols")
+async def scan(symbols: str | None = None, timeframe: str = Query(default="1h")):
+    check_timeframe(timeframe)
+    selected = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else DEFAULT_SYMBOLS
+    if not selected or len(selected) > 30 or any("/" not in s or len(s) > 24 for s in selected):
+        raise HTTPException(400, "Provide 1 to 30 valid market symbols")
     try:
         market = await fetch_market_snapshot(selected, timeframe=timeframe)
+        from app.indicators import analyze_candles
         output = []
         for item in market:
             if "error" in item:
                 output.append(item)
-                continue
-            analysis = analyze_candles(item.pop("candles"))
-            output.append({**item, **analysis})
-        return {"timeframe": timeframe, "results": output}
+            else:
+                output.append({**item, **analyze_candles(item.pop("candles"))})
+        return {"timeframe":timeframe,"results":output}
     except Exception as exc:
-        raise HTTPException(502, f"Market data unavailable: {exc}")
+        raise HTTPException(502, "Market data is temporarily unavailable") from exc
 
-@app.get("/api/portfolio")
-async def get_portfolio():
-    return portfolio.snapshot()
-
-@app.post("/api/paper/buy")
-async def paper_buy(trade: TradeRequest):
+@app.get("/api/candles")
+async def candles(symbol: str = Query(default="BTC/USDT", min_length=5, max_length=24), timeframe: str = Query(default="1h"), limit: int = Query(default=120, ge=35, le=500)):
+    check_timeframe(timeframe)
+    if "/" not in symbol:
+        raise HTTPException(400, "Invalid market symbol")
     try:
-        return portfolio.buy(trade.symbol.upper(), trade.price, trade.amount)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-
-@app.post("/api/paper/sell")
-async def paper_sell(trade: TradeRequest):
-    try:
-        return portfolio.sell(trade.symbol.upper(), trade.price, trade.amount)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
+        result = await fetch_market_snapshot([symbol.upper()], timeframe=timeframe, limit=limit)
+        if not result or "error" in result[0]:
+            raise HTTPException(502, "Candle data is temporarily unavailable")
+        return {"symbol":symbol.upper(),"timeframe":timeframe,"candles":result[0]["candles"]}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Candle data is temporarily unavailable") from exc
