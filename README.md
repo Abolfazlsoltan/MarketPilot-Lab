@@ -7,29 +7,53 @@ A Persian-first crypto research and paper-trading application. The current relea
 - Explainable RSI, EMA and MACD indicators.
 - BTC/USDT candlestick chart using TradingView Lightweight Charts (Apache-2.0).
 - Local paper portfolio with average entry, position valuation, realized/unrealized P&L, and trade journal.
-- Local demo profile and simulated virtual deposits/withdrawals.
+- Local demo profile, virtual deposits/withdrawals, and JSON backup/restore.
+- Historical EMA(12/26) crossover backtest with next-candle execution, fee/slippage assumptions, win rate, profit factor, and drawdown metrics.
 - Responsive Persian RTL interface and an installable PWA shell.
 
-## Local-first data
-The demo profile, virtual balance, positions, and journal are stored in browser localStorage on this device and browser. Clearing browser data, using another browser/device, or private browsing may remove or isolate this demo data. This is not secure authentication, cloud backup, or account synchronization.
+## Run on Windows
+Install Python 3.11 or newer, then double-click `run_windows.bat`. The script creates a local virtual environment, installs dependencies, starts the app on `127.0.0.1:8000`, and opens the browser.
 
-Market prices still require an internet connection and the local FastAPI process to reach the public exchange API. The service does not store the demo portfolio.
+## Run on macOS / Linux
+Install Python 3.11 or newer, then run:
 
-## Run locally
-Python 3.11+
+```bash
+chmod +x run_unix.sh
+./run_unix.sh
+```
+
+Or start manually:
 
 ```bash
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Open http://127.0.0.1:8000
 
+## Local-first data
+The demo profile, virtual balance, positions, and journal are stored in browser localStorage on this device and browser. Use the JSON backup control before clearing browser data or switching browsers/devices. Private browsing may remove or isolate this demo data. This is not secure authentication, cloud backup, or account synchronization.
+
+Market prices and backtests require an internet connection to the public exchange API. Your local portfolio itself is not sent to the exchange or stored on a hosted server.
+
+## Backtest assumptions
+The included educational strategy is a long-only EMA 12/26 crossover. A signal is calculated using a completed candle and is executed at the next candle's open, with configurable fee and slippage assumptions. Open positions are closed at the end of the historical sample. Historical simulation can still differ from actual execution and does not predict future results.
+
 ## Real-money features
 Real account registration, identity verification, deposits, withdrawals, custody, and live exchange orders are deliberately unavailable. Production use requires a secure backend, real authentication, encrypted secret handling, an audited ledger, payment/exchange-provider integrations, compliance checks, and operational monitoring. Never store exchange secrets, payment credentials, or private keys in browser storage.
 
+## Tests
+Install development dependencies and run the test suite:
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+GitHub Actions also runs the test suite, Python compilation, and JavaScript syntax checks on pushes and pull requests.
+
 ## Safety
-Signals are educational indicators, not investment recommendations or guarantees. Paper results do not predict live trading results. Validate strategies with historical backtests and out-of-sample data before considering real-world use.
+Signals and backtests are educational tools, not investment recommendations or guarantees. Validate strategies on independent data, include realistic execution costs, and never assume paper results predict live performance.
