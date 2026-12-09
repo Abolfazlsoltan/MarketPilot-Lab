@@ -57,3 +57,22 @@ GitHub Actions also runs the test suite, Python compilation, and JavaScript synt
 
 ## Safety
 Signals and backtests are educational tools, not investment recommendations or guarantees. Validate strategies on independent data, include realistic execution costs, and never assume paper results predict live performance.
+
+
+## Android APK
+The Android wrapper uses Capacitor and runs the web interface locally inside the app. In the native build, public market prices and historical candles are requested directly from Binance's unauthenticated market-data-only REST API; virtual balances and trade history remain in the app's local browser storage.
+
+To build locally, install Node.js 24+, Android Studio, and Android SDK Platform 36, then run:
+
+```bash
+npm install
+npm run prepare:mobile
+npx cap add android
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
+A GitHub Actions workflow also builds a debug APK on relevant pushes or by manual workflow dispatch. The APK is published as a 30-day workflow artifact.
+
+The packaged Android app still does not provide real-money accounts or payments. It is an offline-capable local paper-trading client; market data and backtests require internet access.
