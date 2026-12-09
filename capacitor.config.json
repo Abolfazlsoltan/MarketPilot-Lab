@@ -1,0 +1,8 @@
+{
+  "appId": "com.marketpilot.lab",
+  "appName": "MarketPilot",
+  "webDir": "mobile-web",
+  "server": {
+    "androidScheme": "https"
+  }
+}
