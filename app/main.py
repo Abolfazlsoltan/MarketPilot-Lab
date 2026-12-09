@@ -40,8 +40,9 @@ async def scan(symbols: str | None = None, timeframe: str = Query(default="1h"))
         for item in market:
             if "error" in item:
                 output.append(item)
-            else:
-                output.append({**item, **analyze_candles(item.pop("candles"))})
+                continue
+            candles = item.pop("candles", [])
+            output.append({**item, **analyze_candles(candles)})
         return {"timeframe":timeframe,"results":output}
     except Exception as exc:
         raise HTTPException(502, "Market data is temporarily unavailable") from exc
