@@ -1,20 +1,26 @@
 # MarketPilot Lab
 
-A crypto-market research dashboard with multi-asset scanning, technical indicators, explainable signals, and paper trading. No real orders are placed.
+A Persian-first crypto research and paper-trading application. The current release is paper-trading only and never submits real orders.
 
 ## Features
-- Live ticker and OHLCV data through CCXT (Binance public market endpoints by default).
-- Multi-coin scan with RSI, EMA trend, MACD histogram, and volume context.
-- Transparent BUY / SELL / HOLD scoring; signals are research indicators, not guarantees.
-- Paper portfolio with virtual cash, open positions, and realized/unrealized P&L.
-- Responsive web UI, installable as a Progressive Web App (PWA).
+- Multi-asset market scanning through CCXT public exchange data.
+- Explainable RSI, EMA and MACD indicators.
+- BTC/USDT candlestick chart using TradingView Lightweight Charts (Apache-2.0).
+- Local paper portfolio with average entry, position valuation, realized/unrealized P&L, and trade journal.
+- Local demo profile and simulated virtual deposits/withdrawals.
+- Responsive Persian RTL interface and an installable PWA shell.
+
+## Local-first data
+The demo profile, virtual balance, positions, and journal are stored in browser localStorage on this device and browser. Clearing browser data, using another browser/device, or private browsing may remove or isolate this demo data. This is not secure authentication, cloud backup, or account synchronization.
+
+Market prices still require an internet connection and the local FastAPI process to reach the public exchange API. The service does not store the demo portfolio.
 
 ## Run locally
 Python 3.11+
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+# Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload
@@ -22,8 +28,8 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000
 
-## Configuration
-Copy `.env.example` to `.env` and adjust values if needed. Public market data does not require API keys.
+## Real-money features
+Real account registration, identity verification, deposits, withdrawals, custody, and live exchange orders are deliberately unavailable. Production use requires a secure backend, real authentication, encrypted secret handling, an audited ledger, payment/exchange-provider integrations, compliance checks, and operational monitoring. Never store exchange secrets, payment credentials, or private keys in browser storage.
 
 ## Safety
-Paper trading only. This project does not submit exchange orders, custody funds, or provide guaranteed investment outcomes. Validate strategies with historical backtests and out-of-sample data before considering any real-world use.
+Signals are educational indicators, not investment recommendations or guarantees. Paper results do not predict live trading results. Validate strategies with historical backtests and out-of-sample data before considering real-world use.
