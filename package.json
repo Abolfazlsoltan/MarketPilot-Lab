@@ -1,0 +1,19 @@
+{
+  "name": "marketpilot-mobile",
+  "version": "0.3.0",
+  "private": true,
+  "description": "MarketPilot local-first crypto paper trading app",
+  "scripts": {
+    "prepare:mobile": "python scripts/prepare_mobile.py",
+    "android:add": "cap add android",
+    "android:sync": "npm run prepare:mobile && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "lightweight-charts": "4.2.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
