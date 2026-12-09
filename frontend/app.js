@@ -45,5 +45,5 @@ $("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn")
 $("saveProfile").addEventListener("click",()=>{const name=$("profileName").value.trim();if(!name){notify("نام نمایشی را وارد کنید.");return;}book.profile={name,email:$("profileEmail").value.trim()};save();renderProfile();$("profileDialog").close();notify("پروفایل محلی ذخیره شد.");});
 $("depositBtn").addEventListener("click",()=>openCash("deposit"));$("withdrawBtn").addEventListener("click",()=>openCash("withdraw"));$("confirmCash").addEventListener("click",executeCash);
 $("capitalBtn").addEventListener("click",configureCapital);$("confirmCapital").addEventListener("click",confirmCapital);$("resetBtn").addEventListener("click",()=>{if(!confirm("موجودی و تمام معاملات تمرینی پاک و حساب به ۱۰٬۰۰۰ تتر بازگردانی شود؟"))return;const profile=book.profile;book=fresh();book.profile=profile;save();renderPortfolio();notify("تمرین از ابتدا آغاز شد.");});
-if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/static/sw.js").catch(()=>{}));
+if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 renderProfile();renderPortfolio();scan();
