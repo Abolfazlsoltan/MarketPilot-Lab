@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from app.market import fetch_market_snapshot
+from app.market import fetch_candles, fetch_market_snapshot
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,11 +61,9 @@ async def backtest(
         raise HTTPException(400, "Invalid market symbol")
     try:
         from app.backtest import run_ema_crossover_backtest
-        rows = await fetch_market_snapshot([symbol.upper()], timeframe=timeframe, limit=limit)
-        if not rows or "error" in rows[0]:
-            raise HTTPException(502, "Historical market data is temporarily unavailable")
+        history = await fetch_candles(symbol.upper(), timeframe=timeframe, limit=limit)
         result = run_ema_crossover_backtest(
-            rows[0]["candles"],
+            history,
             fee_rate=fee_pct / 100,
             slippage_rate=slippage_pct / 100,
             position_fraction=position_pct / 100,
@@ -87,10 +85,8 @@ async def candles(symbol: str = Query(default="BTC/USDT", min_length=5, max_leng
     if "/" not in symbol:
         raise HTTPException(400, "Invalid market symbol")
     try:
-        result = await fetch_market_snapshot([symbol.upper()], timeframe=timeframe, limit=limit)
-        if not result or "error" in result[0]:
-            raise HTTPException(502, "Candle data is temporarily unavailable")
-        return {"symbol":symbol.upper(),"timeframe":timeframe,"candles":result[0]["candles"]}
+        history = await fetch_candles(symbol.upper(), timeframe=timeframe, limit=limit)
+        return {"symbol":symbol.upper(),"timeframe":timeframe,"candles":history}
     except HTTPException:
         raise
     except Exception as exc:
