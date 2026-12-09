@@ -47,6 +47,40 @@ async def scan(symbols: str | None = None, timeframe: str = Query(default="1h"))
     except Exception as exc:
         raise HTTPException(502, "Market data is temporarily unavailable") from exc
 
+@app.get("/api/backtest")
+async def backtest(
+    symbol: str = Query(default="BTC/USDT", min_length=5, max_length=24),
+    timeframe: str = Query(default="1h"),
+    limit: int = Query(default=500, ge=100, le=1000),
+    fee_pct: float = Query(default=0.1, ge=0, le=2),
+    slippage_pct: float = Query(default=0.05, ge=0, le=1),
+    position_pct: float = Query(default=95, ge=5, le=100),
+):
+    check_timeframe(timeframe)
+    if "/" not in symbol:
+        raise HTTPException(400, "Invalid market symbol")
+    try:
+        from app.backtest import run_ema_crossover_backtest
+        rows = await fetch_market_snapshot([symbol.upper()], timeframe=timeframe, limit=limit)
+        if not rows or "error" in rows[0]:
+            raise HTTPException(502, "Historical market data is temporarily unavailable")
+        result = run_ema_crossover_backtest(
+            rows[0]["candles"],
+            fee_rate=fee_pct / 100,
+            slippage_rate=slippage_pct / 100,
+            position_fraction=position_pct / 100,
+        )
+        return {"symbol": symbol.upper(), "timeframe": timeframe, "config": {
+            "fee_pct": fee_pct, "slippage_pct": slippage_pct, "position_pct": position_pct
+        }, **result}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "Backtest data is temporarily unavailable") from exc
+
+
 @app.get("/api/candles")
 async def candles(symbol: str = Query(default="BTC/USDT", min_length=5, max_length=24), timeframe: str = Query(default="1h"), limit: int = Query(default=120, ge=35, le=500)):
     check_timeframe(timeframe)
