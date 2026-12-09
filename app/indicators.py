@@ -12,7 +12,9 @@ def analyze_candles(candles: list[list[float]]) -> dict:
     gain = delta.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
     loss = (-delta.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
     rs = gain / loss.replace(0, np.nan)
-    rsi = (100 - (100 / (1 + rs))).fillna(50)
+    rsi = 100 - (100 / (1 + rs))
+    rsi = rsi.mask((loss == 0) & (gain > 0), 100)
+    rsi = rsi.mask((gain == 0) & (loss > 0), 0).fillna(50)
     macd = ema_fast - ema_slow
     signal_line = macd.ewm(span=9, adjust=False).mean()
     hist = macd - signal_line
