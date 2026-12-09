@@ -18,6 +18,11 @@ app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
 async def home():
     return FileResponse(FRONTEND / "index.html")
 
+@app.get("/sw.js")
+async def service_worker():
+    return FileResponse(FRONTEND / "sw.js", media_type="application/javascript")
+
+
 @app.get("/api/health")
 async def health():
     return {"status":"ok","app":"MarketPilot Lab","version":"0.2.0","portfolio_storage":"browser-localStorage","trading_mode":"paper_only"}
