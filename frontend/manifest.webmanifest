@@ -1,1 +1,17 @@
-{"name":"MarketPilot Lab","short_name":"MarketPilot","start_url":"/","display":"standalone","background_color":"#07111f","theme_color":"#07111f","lang":"fa","dir":"rtl","description":"Crypto market analysis and paper trading lab"}
+{
+  "name": "MarketPilot Lab",
+  "short_name": "MarketPilot",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08111f",
+  "theme_color": "#08111f",
+  "lang": "fa",
+  "dir": "rtl",
+  "description": "آزمایشگاه تحلیل رمزارز و معامله‌گری مجازی",
+  "categories": ["finance", "education", "productivity"],
+  "icons": [
+    {"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}
