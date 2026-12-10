@@ -281,7 +281,7 @@ function editProfile(){$("profileName").value=book.profile.name||"";$("profileEm
 $("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
 $("saveProfile").addEventListener("click",()=>{const name=$("profileName").value.trim();if(!name){notify("نام نمایشی را وارد کنید.");return;}book.profile={name,email:$("profileEmail").value.trim()};save();renderProfile();$("profileDialog").close();notify("پروفایل محلی ذخیره شد.");});
 $("depositBtn").addEventListener("click",()=>openCash("deposit"));$("withdrawBtn").addEventListener("click",()=>openCash("withdraw"));$("confirmCash").addEventListener("click",executeCash);
-$("capitalBtn").addEventListener("click",configureCapital);$("confirmCapital").addEventListener("click",confirmCapital);$("resetBtn").addEventListener("click",()=>{if(!confirm("موجودی و تمام معاملات تمرینی پاک و حساب به ۱۰٬۰۰۰ تتر بازگردانی شود؟"))return;const profile=book.profile;book=fresh();book.profile=profile;save();renderPortfolio();notify("تمرین از ابتدا آغاز شد.");});
+$("capitalBtn").addEventListener("click",configureCapital);$("confirmCapital").addEventListener("click",confirmCapital);$("resetBtn").addEventListener("click",()=>{if(!isPaperMode()){notify("بازنشانی حساب فقط در حالت آزمایشی فعال است.");return;}if(!confirm("موجودی و تمام معاملات تمرینی پاک و حساب به ۱۰٬۰۰۰ تتر بازگردانی شود؟"))return;const profile=book.profile;book=fresh();book.profile=profile;save();renderPortfolio();notify("تمرین از ابتدا آغاز شد.");});
 function applyMode(mode,persist=true){
   appMode=window.MarketMode?window.MarketMode.normalize(mode):"live";
   if(persist&&window.MarketMode)window.MarketMode.save(getModeStorage(),MODE_KEY,appMode);
@@ -295,6 +295,7 @@ function applyMode(mode,persist=true){
   renderMarket();
 }
 function navigateTab(name){
+ if(name==="portfolio"&&!isPaperMode()){notify("پرتفوی فقط در حالت آزمایشی در دسترس است.");name="home";}
  document.querySelectorAll(".view").forEach(view=>view.classList.toggle("active",view.dataset.page===name));
  document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.tab===name));
  if(name==="portfolio")renderPortfolio();
