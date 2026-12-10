@@ -72,7 +72,7 @@ public class MainActivity extends BridgeActivity {{
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-""".replace("@@APPID@@", "${applicationId}")
+""".replace("@@APPID@@", chr(36) + "{applicationId}")
         manifest = manifest.replace("</application>", provider + "\n    </application>", 1)
 
     if "@xml/file_paths" not in manifest:
@@ -90,18 +90,21 @@ public class MainActivity extends BridgeActivity {{
 
     gradle_path = APP / "build.gradle"
     gradle = require_file(gradle_path)
+
+    plugin_marker = "apply plugin: 'com.android.application'"
+    version_block = """
+def marketPilotVersionCode = (System.getenv('APP_VERSION_CODE') ?: '100001').toInteger()
+def marketPilotVersionName = System.getenv('APP_VERSION_NAME') ?: '0.3.0'
+"""
+    if "marketPilotVersionCode" not in gradle:
+        if plugin_marker not in gradle:
+            raise SystemExit("Could not locate the Android application plugin line.")
+        gradle = gradle.replace(plugin_marker, plugin_marker + "\n" + version_block, 1)
+
     code_pattern = re.compile(r"(?m)^(\s*)versionCode\s+\d+\s*$")
     name_pattern = re.compile(r"(?m)^(\s*)versionName\s+['\"][^'\"]+['\"]\s*$")
-    gradle, code_count = code_pattern.subn(
-        r'\1versionCode (System.getenv("APP_VERSION_CODE") ?: "100001").toInteger()',
-        gradle,
-        count=1,
-    )
-    gradle, name_count = name_pattern.subn(
-        r'\1versionName (System.getenv("APP_VERSION_NAME") ?: "0.3.0")',
-        gradle,
-        count=1,
-    )
+    gradle, code_count = code_pattern.subn(r"\1versionCode marketPilotVersionCode", gradle, count=1)
+    gradle, name_count = name_pattern.subn(r"\1versionName marketPilotVersionName", gradle, count=1)
     if code_count != 1 or name_count != 1:
         raise SystemExit("Could not safely set Android versionCode/versionName in app/build.gradle.")
 
