@@ -95,7 +95,7 @@ The AI adapter uses an OpenAI-compatible Chat Completions endpoint. Configure it
 
 The endpoint returns a disabled status until all required settings are present. The API limits the assistant to five requests per minute per client IP and sends only the selected symbol, timeframe, public market figures, computed indicator summary and the recent chat messages. The local virtual portfolio and profile are not included. The Android package currently has no remote FastAPI endpoint configured, so its assistant panel remains disabled until a trusted HTTPS backend is deployed and explicitly connected.
 
-Free-tier availability and model limits vary by provider and can change. Review the provider's data-use terms before enabling it: some free plans may use prompts to improve their services. Do not send personal information, credentials, or private account data to the model. The AI answer is educational and may be incorrect; verify it against the displayed market data.
+Free-tier availability and model limits vary by provider and can change. Review the provider's data-use terms before enabling it: some free plans may use prompts to improve their services. Do not send personal information, credentials, or private account data to the model. The AI can make only a limited educational stance selection—continue observing, wait for more confirmation, or insufficient data—and must explain the evidence and conditions that would change that stance. It cannot issue or execute trading instructions. The AI answer is educational and may be incorrect; verify it against the displayed market data.
 
 ## Tests
 

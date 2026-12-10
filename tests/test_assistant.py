@@ -92,3 +92,10 @@ def test_rate_limiter_enforces_window_and_recovers():
     assert limiter.allow("client", now=101)
     assert limiter.allow("client", now=102) is False
     assert limiter.allow("client", now=111) is True
+
+
+def test_decision_mode_is_observation_only():
+    assert "ادامه مشاهده" in assistant.SYSTEM_PROMPT
+    assert "صبر تا تأیید بیشتر" in assistant.SYSTEM_PROMPT
+    assert "داده ناکافی" in assistant.SYSTEM_PROMPT
+    assert "پیشنهاد معامله نیست" in assistant.SYSTEM_PROMPT
