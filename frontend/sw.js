@@ -1,4 +1,4 @@
-const CACHE = "marketpilot-shell-v4";
+const CACHE = "marketpilot-shell-v6";
 const CORE = ["/", "/static/style.css", "/static/app.js", "/static/manifest.webmanifest", "/static/icon.svg", "/static/icons/scan-search.svg", "/static/icons/chart-line.svg", "/static/icons/wallet.svg", "/static/icons/shield-check.svg", "/static/icons/refresh-cw.svg"];
 self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE))));
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))));
