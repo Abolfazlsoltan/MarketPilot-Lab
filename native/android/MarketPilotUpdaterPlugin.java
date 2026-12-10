@@ -263,7 +263,7 @@ public class MarketPilotUpdaterPlugin extends Plugin {
     private void validateFinalHost(URL url) throws Exception {
         String protocol = url.getProtocol().toLowerCase(Locale.ROOT);
         String host = url.getHost().toLowerCase(Locale.ROOT);
-        boolean allowedHost = host.equals("github.com") || host.endsWith(".githubusercontent.com");
+        boolean allowedHost = host.equals("github.com") || host.equals("release-assets.githubusercontent.com") || host.equals("objects.githubusercontent.com") || host.endsWith(".githubusercontent.com");
         if (!"https".equals(protocol) || !allowedHost) {
             throw new SecurityException("میزبان دریافت فایل معتبر نیست.");
         }
