@@ -57,7 +57,6 @@ index_file.write_text(html, encoding="utf-8")
 
 worker = OUTPUT / "sw.js"
 worker_text = (SOURCE / "sw.js").read_text(encoding="utf-8")
-worker_text = worker_text.replace("marketpilot-shell-v4", "marketpilot-shell-v5")
 worker_text = worker_text.replace(
     'const CORE = [',
     'const CORE = ["/static/update.js", "/static/vendor/lightweight-charts.standalone.production.js", '
