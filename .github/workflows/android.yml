@@ -52,6 +52,7 @@ jobs:
           python -m py_compile scripts/prepare_mobile.py scripts/configure_android.py scripts/write_update_manifest.py
           node --check frontend/app.js
           node --check frontend/market-math.js
+          node --check frontend/market-cache.js
           node --check frontend/update.native.js
           node --check frontend/sw.js
 

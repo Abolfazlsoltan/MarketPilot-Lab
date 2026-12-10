@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="marketpilot.local.v2", INITIAL=10000, PAPER_FEE_RATE=0.001;
-const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0};
+const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0,dataTimeframe:null};
 const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fa=n=>Number(n||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -148,9 +148,11 @@ async function scan(silent=false){
     const tf=$("timeframe").value;
     const d=await api("/api/scan?timeframe="+encodeURIComponent(tf));
     const incoming=Array.isArray(d.results)?d.results:[];
+    const previousRows=state.dataTimeframe===tf?state.rows:[];
     state.rows=window.MarketCache
-      ?window.MarketCache.merge(state.rows,incoming,Date.now())
+      ?window.MarketCache.merge(previousRows,incoming,Date.now())
       :incoming;
+    state.dataTimeframe=tf;
     if(window.MarketCache)window.MarketCache.save(state.rows,tf,d.source);
     renderMarket();renderHomeOpportunities();renderPortfolio();
 
@@ -199,9 +201,15 @@ async function scan(silent=false){
       if(!silent)notify("داده بازار دریافت نشد. اتصال را بررسی و دوباره تلاش کن.");
     }
   }catch(error){
-    if(window.MarketCache){
-      state.rows=window.MarketCache.merge(state.rows,[],Date.now());
-      window.MarketCache.save(state.rows,$("timeframe").value,"cached");
+    const failedTimeframe=$("timeframe").value;
+    if(state.dataTimeframe===failedTimeframe){
+      if(window.MarketCache){
+        state.rows=window.MarketCache.merge(state.rows,[],Date.now());
+        window.MarketCache.save(state.rows,failedTimeframe,"cached");
+      }
+    }else{
+      state.rows=[];
+      state.dataTimeframe=failedTimeframe;
     }
     renderMarket();renderHomeOpportunities();renderPortfolio();
     const staleCount=state.rows.filter(x=>!x.error&&x.stale).length;
@@ -252,6 +260,7 @@ renderProfile();renderPortfolio();
 const cachedMarket=window.MarketCache?.load();
 if(cachedMarket){
   state.rows=cachedMarket.rows;
+  state.dataTimeframe=cachedMarket.timeframe;
   if(["1h","4h","1d"].includes(cachedMarket.timeframe))$("timeframe").value=cachedMarket.timeframe;
   renderMarket();renderHomeOpportunities();renderPortfolio();
   const btc=state.rows.find(x=>x.symbol==="BTC/USDT");

@@ -28,5 +28,6 @@ jobs:
         run: |
           node --check frontend/app.js
           node --check frontend/market-math.js
+          node --check frontend/market-cache.js
           node --check frontend/update.native.js
           node --check frontend/sw.js
