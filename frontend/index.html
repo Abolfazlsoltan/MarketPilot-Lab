@@ -69,7 +69,7 @@
           <select id="timeframe"><option value="1h">۱ ساعته</option><option value="4h">۴ ساعته</option><option value="1d">روزانه</option></select>
         </label>
         <button class="btn secondary" type="button" data-action="scan">اسکن دوباره</button>
-        <p class="toolbar-note">برای هر دارایی، روند یک‌ساعته، چهار‌ساعته و روزانه با هم سنجیده می‌شوند. نتیجه فقط یک برآورد الگوریتمی است.</p>
+        <p class="toolbar-note">سیگنال از RSI، EMA و MACD روی کندل‌های بسته‌شدهٔ یک‌ساعته، چهارساعته و روزانه ساخته می‌شود. تغییر ۲۴ساعته جدا نشان داده می‌شود و توصیه خرید یا فروش نیست.</p>
       </div>
       <div id="marketRows" class="market-list">
         <div class="empty-state"><b>هنوز تحلیلی ثبت نشده</b><small>برای شروع، اسکن بازار را اجرا کن.</small></div>
@@ -81,7 +81,7 @@
           <div class="panel-topline">
             <div><p class="eyebrow">آزمایش روی داده‌های گذشته</p><h2 id="backtestTitle">بک‌تست EMA</h2></div>
           </div>
-          <p class="muted small">یک روش ساده روی کندل‌های تاریخی شبیه‌سازی می‌شود. نتیجه گذشته، پیش‌بینی آینده نیست.</p>
+          <p class="muted small">تقاطع EMA روی کندل‌های بسته‌شده شبیه‌سازی می‌شود و کندلِ هنوز باز در محاسبه نمی‌آید. نتیجه گذشته، پیش‌بینی آینده نیست.</p>
           <div class="backtest-controls">
             <label class="select-label" for="backtestSymbol">رمزارز
               <select id="backtestSymbol"><option>BTC/USDT</option><option>ETH/USDT</option><option>BNB/USDT</option><option>SOL/USDT</option><option>XRP/USDT</option><option>ADA/USDT</option><option>DOGE/USDT</option></select>
@@ -214,7 +214,8 @@
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/market-math.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -1,39 +1,131 @@
-import numpy as np
-import pandas as pd
+from __future__ import annotations
+
+import math
+import time
+
+TF_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+METHOD = (
+    "RSI(14) وایلدر، EMA(12/26) و MACD(12,26,9) فقط روی کندل‌های بسته‌شده. "
+    "امتیاز ترکیبی: ۲۵٪ یک‌ساعته، ۳۵٪ چهارساعته، ۴۰٪ روزانه. "
+    "تغییر ۲۴ساعته در امتیاز وارد نمی‌شود."
+)
+
+
+def clean_candles(candles) -> list[list[float]]:
+    """Drop malformed rows and return time-sorted OHLCV."""
+    rows: list[list[float]] = []
+    if not isinstance(candles, list):
+        return rows
+    for candle in candles:
+        if not isinstance(candle, (list, tuple)) or len(candle) < 6:
+            continue
+        try:
+            ts, opened, high, low, close, volume = (
+                float(candle[0]),
+                float(candle[1]),
+                float(candle[2]),
+                float(candle[3]),
+                float(candle[4]),
+                float(candle[5]),
+            )
+        except (TypeError, ValueError):
+            continue
+        if not all(math.isfinite(value) for value in (ts, opened, high, low, close, volume)):
+            continue
+        if min(opened, high, low, close) <= 0 or volume < 0:
+            continue
+        if high < max(opened, close, low) or low > min(opened, close, high):
+            continue
+        rows.append([int(ts), opened, high, low, close, volume])
+    rows.sort(key=lambda row: row[0])
+    deduped: list[list[float]] = []
+    for row in rows:
+        if deduped and deduped[-1][0] == row[0]:
+            deduped[-1] = row
+        else:
+            deduped.append(row)
+    return deduped
+
+
+def split_closed(candles, timeframe: str, now_ms: int | None = None) -> tuple[list[list[float]], bool]:
+    """Remove the still-forming candle so indicators are not calculated on a partial bar."""
+    if timeframe not in TF_MS:
+        raise ValueError("Unsupported timeframe")
+    cleaned = clean_candles(candles)
+    now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    duration = TF_MS[timeframe]
+    closed = [row for row in cleaned if row[0] + duration <= now]
+    return closed, len(closed) != len(cleaned)
+
+
+def _ema(values: list[float], span: int) -> list[float]:
+    alpha = 2 / (span + 1)
+    current = values[0]
+    out = [current]
+    for value in values[1:]:
+        current = alpha * value + (1 - alpha) * current
+        out.append(current)
+    return out
+
+
+def _rsi(values: list[float], period: int = 14) -> float:
+    """Wilder RSI. The seed is a simple average of the first `period` changes."""
+    if len(values) <= period:
+        return 50.0
+    gains: list[float] = []
+    losses: list[float] = []
+    for previous, current in zip(values, values[1:]):
+        delta = current - previous
+        gains.append(max(delta, 0.0))
+        losses.append(max(-delta, 0.0))
+    avg_gain = sum(gains[:period]) / period
+    avg_loss = sum(losses[:period]) / period
+    for gain, loss in zip(gains[period:], losses[period:]):
+        avg_gain = (avg_gain * (period - 1) + gain) / period
+        avg_loss = (avg_loss * (period - 1) + loss) / period
+    if avg_gain == 0 and avg_loss == 0:
+        return 50.0
+    if avg_loss == 0:
+        return 100.0
+    if avg_gain == 0:
+        return 0.0
+    return 100 - (100 / (1 + avg_gain / avg_loss))
+
 
 def analyze_candles(candles: list[list[float]]) -> dict:
-    if len(candles) < 35:
-        return {"signal": "HOLD", "score": 0, "reason": "Not enough candle history"}
-    df = pd.DataFrame(candles, columns=["timestamp", "open", "high", "low", "close", "volume"])
-    close = df["close"]
-    ema_fast = close.ewm(span=12, adjust=False).mean()
-    ema_slow = close.ewm(span=26, adjust=False).mean()
-    delta = close.diff()
-    gain = delta.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
-    loss = (-delta.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
-    rs = gain / loss.replace(0, np.nan)
-    rsi = 100 - (100 / (1 + rs))
-    rsi = rsi.mask((loss == 0) & (gain > 0), 100)
-    rsi = rsi.mask((gain == 0) & (loss > 0), 0).fillna(50)
-    macd = ema_fast - ema_slow
-    signal_line = macd.ewm(span=9, adjust=False).mean()
-    hist = macd - signal_line
+    """Score one closed-candle series. Callers should pass only closed bars."""
+    cleaned = clean_candles(candles)
+    if len(cleaned) < 35:
+        return {
+            "signal": "HOLD",
+            "score": 0,
+            "reason": "Not enough candle history",
+            "reasons": ["تاریخچه کندل بسته‌شده این بازه کافی نیست"],
+            "enough": False,
+            "closed_candles": len(cleaned),
+        }
+    closes = [row[4] for row in cleaned]
+    fast = _ema(closes, 12)
+    slow = _ema(closes, 26)
+    macd_line = [fast[i] - slow[i] for i in range(len(closes))]
+    signal_line = _ema(macd_line, 9)
+    hist = macd_line[-1] - signal_line[-1]
+    current_rsi = _rsi(closes)
 
     score = 0
-    reasons = []
-    if ema_fast.iloc[-1] > ema_slow.iloc[-1]:
+    reasons: list[str] = []
+    if fast[-1] > slow[-1]:
         score += 1
         reasons.append("EMA 12 بالاتر از EMA 26 است")
     else:
         score -= 1
         reasons.append("EMA 12 پایین‌تر از EMA 26 است")
-    if hist.iloc[-1] > 0:
+    if hist > 0:
         score += 1
         reasons.append("شتاب MACD مثبت است")
     else:
         score -= 1
         reasons.append("شتاب MACD منفی است")
-    current_rsi = float(rsi.iloc[-1])
     if 45 <= current_rsi <= 65:
         score += 1
         reasons.append("RSI در محدوده میانه و نسبتاً سالم است")
@@ -47,8 +139,101 @@ def analyze_candles(candles: list[list[float]]) -> dict:
         "signal": direction,
         "score": score,
         "rsi": round(current_rsi, 2),
-        "ema_fast": round(float(ema_fast.iloc[-1]), 8),
-        "ema_slow": round(float(ema_slow.iloc[-1]), 8),
-        "macd_hist": round(float(hist.iloc[-1]), 8),
+        "ema_fast": round(fast[-1], 8),
+        "ema_slow": round(slow[-1], 8),
+        "macd": round(macd_line[-1], 8),
+        "macd_signal": round(signal_line[-1], 8),
+        "macd_hist": round(hist, 8),
+        "close": round(closes[-1], 8),
         "reasons": reasons,
+        "enough": True,
+        "closed_candles": len(cleaned),
+        "last_closed_time": int(cleaned[-1][0]),
     }
+
+
+def _empty_timeframe(count: int) -> dict:
+    return {
+        "signal": "HOLD",
+        "score": 0,
+        "reasons": ["تاریخچه کندل بسته‌شده این بازه کافی نیست"],
+        "enough": False,
+        "closed_candles": count,
+    }
+
+
+def combine_timeframes(per: dict) -> dict:
+    """Blend 1h / 4h / 1d. A directional call needs the two higher timeframes to agree."""
+    scores = {}
+    for timeframe in ("1h", "4h", "1d"):
+        item = per.get(timeframe) or _empty_timeframe(0)
+        scores[timeframe] = int(item.get("score") or 0) if item.get("enough") else 0
+    combined = scores["1h"] * 0.25 + scores["4h"] * 0.35 + scores["1d"] * 0.40
+    higher_ready = bool(per.get("4h", {}).get("enough") and per.get("1d", {}).get("enough"))
+    if higher_ready and combined >= 1.6 and scores["4h"] >= 1 and scores["1d"] >= 1:
+        signal = "BUY"
+    elif higher_ready and combined <= -1.6 and scores["4h"] <= -1 and scores["1d"] <= -1:
+        signal = "SELL"
+    else:
+        signal = "HOLD"
+
+    reasons: list[str] = []
+    for timeframe, label in (("1h", "یک‌ساعته"), ("4h", "چهارساعته"), ("1d", "روزانه")):
+        item = per.get(timeframe) or {}
+        if not item.get("enough"):
+            reasons.append(f"بازه {label}: داده کافی نیست")
+            continue
+        tone = "مثبت" if scores[timeframe] > 0 else "منفی" if scores[timeframe] < 0 else "خنثی"
+        reasons.append(f"بازه {label}: {tone}")
+    if per.get("1d", {}).get("enough"):
+        reasons.extend(per["1d"].get("reasons", [])[:2])
+
+    alignment = sum(1 for timeframe in ("1h", "4h", "1d") if scores[timeframe] > 0)
+    negative = sum(1 for timeframe in ("1h", "4h", "1d") if scores[timeframe] < 0)
+    if signal != "HOLD" and (alignment == 3 or negative == 3):
+        confidence = "high"
+    elif signal != "HOLD":
+        confidence = "medium"
+    else:
+        confidence = "low"
+
+    primary = per.get("1h") or {}
+    compact = {}
+    for timeframe in ("1h", "4h", "1d"):
+        item = per.get(timeframe) or _empty_timeframe(0)
+        compact[timeframe] = {
+            "score": scores[timeframe],
+            "rsi": item.get("rsi"),
+            "ema_fast": item.get("ema_fast"),
+            "ema_slow": item.get("ema_slow"),
+            "macd_hist": item.get("macd_hist"),
+            "close": item.get("close"),
+            "closed_candles": item.get("closed_candles", 0),
+            "last_closed_time": item.get("last_closed_time"),
+            "enough": bool(item.get("enough")),
+            "reasons": item.get("reasons", []),
+        }
+    return {
+        "signal": signal,
+        "score": round(combined, 2),
+        "rsi": primary.get("rsi"),
+        "ema_fast": primary.get("ema_fast"),
+        "ema_slow": primary.get("ema_slow"),
+        "macd_hist": primary.get("macd_hist"),
+        "reasons": reasons[:6],
+        "timeframe_scores": scores,
+        "timeframes": compact,
+        "alignment": alignment,
+        "confidence": confidence,
+    }
+
+
+def analyze_symbol(series: dict, now_ms: int | None = None) -> dict:
+    per = {}
+    for timeframe in ("1h", "4h", "1d"):
+        closed, _dropped = split_closed(series.get(timeframe) or [], timeframe, now_ms=now_ms)
+        if len(closed) < 35:
+            per[timeframe] = _empty_timeframe(len(closed))
+        else:
+            per[timeframe] = analyze_candles(closed)
+    return combine_timeframes(per)

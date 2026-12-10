@@ -20,6 +20,79 @@ def require_file(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+
+def align_sdk_versions(variables_gradle: str) -> str:
+    if "androidxCoreVersion" in variables_gradle:
+        variables_gradle, core_count = re.subn(
+            r"(?m)^(\s*androidxCoreVersion\s*=\s*)['\"][^'\"]+['\"](\s*)$",
+            r"\g<1>'1.17.0'\g<2>",
+            variables_gradle,
+            count=1,
+        )
+        if core_count != 1:
+            raise SystemExit("Could not pin androidxCoreVersion to the API-36-compatible 1.17.0 line.")
+    for setting, value in (("minSdkVersion", 24), ("compileSdkVersion", 36), ("targetSdkVersion", 36)):
+        # Normal f-string. A raw f-string keeps both backslashes and misses the Gradle assignment.
+        pattern = re.compile(f"(?m)^(\\s*{setting}\\s*=\\s*)\\d+(\\s*)$")
+        variables_gradle, count = pattern.subn(f"\\g<1>{value}\\g<2>", variables_gradle, count=1)
+        if count != 1:
+            raise SystemExit(f"Could not set Android {setting} to {value}.")
+    return variables_gradle
+
+
+SIGNING_BLOCK = """
+// MarketPilot release signing is supplied only through GitHub Actions secrets.
+def mpStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
+def mpStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def mpKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def mpKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+if (mpStoreFile && mpStorePassword && mpKeyAlias && mpKeyPassword) {
+    android {
+        signingConfigs {
+            marketPilotRelease {
+                storeFile new File(mpStoreFile)
+                storePassword mpStorePassword
+                keyAlias mpKeyAlias
+                keyPassword mpKeyPassword
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.marketPilotRelease
+            }
+        }
+    }
+}
+"""
+
+
+def patch_app_gradle(gradle: str) -> str:
+    plugin_marker = "apply plugin: 'com.android.application'"
+    version_block = """
+def marketPilotVersionCode = (System.getenv('APP_VERSION_CODE') ?: '100001').toInteger()
+def marketPilotVersionName = System.getenv('APP_VERSION_NAME') ?: '0.3.0'
+"""
+    if "marketPilotVersionCode" not in gradle:
+        if plugin_marker not in gradle:
+            raise SystemExit("Could not locate the Android application plugin line.")
+        gradle = gradle.replace(plugin_marker, plugin_marker + "\n" + version_block, 1)
+
+    code_pattern = re.compile(r"(?m)^(\s*)versionCode\s+\d+\s*$")
+    name_pattern = re.compile(r"(?m)^(\s*)versionName\s+['\"][^'\"]+['\"]\s*$")
+    if "versionCode marketPilotVersionCode" not in gradle:
+        gradle, code_count = code_pattern.subn(r"\1versionCode marketPilotVersionCode", gradle, count=1)
+        if code_count != 1:
+            raise SystemExit("Could not safely set Android versionCode in app/build.gradle.")
+    if "versionName marketPilotVersionName" not in gradle:
+        gradle, name_count = name_pattern.subn(r"\1versionName marketPilotVersionName", gradle, count=1)
+        if name_count != 1:
+            raise SystemExit("Could not safely set Android versionName in app/build.gradle.")
+
+    if "MarketPilot release signing" not in gradle:
+        gradle += "\n" + SIGNING_BLOCK
+    return gradle
+
+
 def main() -> None:
     if not ANDROID.exists():
         raise SystemExit("Android project not found. Run npx cap add android first.")
@@ -89,73 +162,11 @@ public class MainActivity extends BridgeActivity {{
     )
 
     variables_path = ANDROID / "variables.gradle"
-    variables_gradle = require_file(variables_path)
-    # Capacitor 8.5.3 supports API 24+ and targets API 36. Keep the
-    # generated project aligned with that stable Android toolchain.
-    if "androidxCoreVersion" in variables_gradle:
-        variables_gradle, core_count = re.subn(
-            r"(?m)^(\s*androidxCoreVersion\s*=\s*)['\"][^'\"]+['\"](\s*)$",
-            r"\g<1>'1.17.0'\g<2>",
-            variables_gradle,
-            count=1,
-        )
-        if core_count != 1:
-            raise SystemExit("Could not pin androidxCoreVersion to the API-36-compatible 1.17.0 line.")
-    for setting, value in (("minSdkVersion", 24), ("compileSdkVersion", 36), ("targetSdkVersion", 36)):
-        pattern = re.compile(rf"(?m)^(\\s*{setting}\\s*=\\s*)\\d+(\\s*)$")
-        variables_gradle, count = pattern.subn(rf"\\g<1>{value}\\g<2>", variables_gradle, count=1)
-        if count != 1:
-            raise SystemExit(f"Could not set Android {setting} to {value}.")
-    
-    variables_path.write_text(variables_gradle, encoding="utf-8")
+    # Capacitor 8 supports API 24+ and targets API 36.
+    variables_path.write_text(align_sdk_versions(require_file(variables_path)), encoding="utf-8")
 
     gradle_path = APP / "build.gradle"
-    gradle = require_file(gradle_path)
-
-    plugin_marker = "apply plugin: 'com.android.application'"
-    version_block = """
-def marketPilotVersionCode = (System.getenv('APP_VERSION_CODE') ?: '100001').toInteger()
-def marketPilotVersionName = System.getenv('APP_VERSION_NAME') ?: '0.3.0'
-"""
-    if "marketPilotVersionCode" not in gradle:
-        if plugin_marker not in gradle:
-            raise SystemExit("Could not locate the Android application plugin line.")
-        gradle = gradle.replace(plugin_marker, plugin_marker + "\n" + version_block, 1)
-
-    code_pattern = re.compile(r"(?m)^(\s*)versionCode\s+\d+\s*$")
-    name_pattern = re.compile(r"(?m)^(\s*)versionName\s+['\"][^'\"]+['\"]\s*$")
-    gradle, code_count = code_pattern.subn(r"\1versionCode marketPilotVersionCode", gradle, count=1)
-    gradle, name_count = name_pattern.subn(r"\1versionName marketPilotVersionName", gradle, count=1)
-    if code_count != 1 or name_count != 1:
-        raise SystemExit("Could not safely set Android versionCode/versionName in app/build.gradle.")
-
-    signing_block = """
-// MarketPilot release signing is supplied only through GitHub Actions secrets.
-def mpStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
-def mpStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
-def mpKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
-def mpKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
-if (mpStoreFile && mpStorePassword && mpKeyAlias && mpKeyPassword) {
-    android {
-        signingConfigs {
-            marketPilotRelease {
-                storeFile new File(mpStoreFile)
-                storePassword mpStorePassword
-                keyAlias mpKeyAlias
-                keyPassword mpKeyPassword
-            }
-        }
-        buildTypes {
-            release {
-                signingConfig signingConfigs.marketPilotRelease
-            }
-        }
-    }
-}
-"""
-    if "MarketPilot release signing" not in gradle:
-        gradle += "\n" + signing_block
-    gradle_path.write_text(gradle, encoding="utf-8")
+    gradle_path.write_text(patch_app_gradle(require_file(gradle_path)), encoding="utf-8")
 
     print("Configured the native updater, Android install permission, app version and optional release signing.")
 

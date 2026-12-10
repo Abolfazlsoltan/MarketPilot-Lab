@@ -4,8 +4,8 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 
 ## What the app does
 
-- Scans public market data through CCXT in the web version and public Binance market-data endpoints in the native Android version.
-- Explains RSI, EMA and MACD readings and displays a BTC/USDT candlestick chart.
+- Scans public Binance market data in both the web app and the Android app. Another exchange can still be selected with EXCHANGE_ID for the web server.
+- Explains RSI(14), EMA(12/26) and MACD(12,26,9). Indicators use only closed candles. The chart still shows the forming candle. The score blends the 1h, 4h and 1d readings (25/35/40) and does not mix in the 24h price change.
 - Provides a local paper portfolio with virtual balances, positions, P&L and a practice journal.
 - Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
 - Stores the local practice profile and portfolio in the app/browser storage. Use the JSON backup before clearing app data or moving to another device.

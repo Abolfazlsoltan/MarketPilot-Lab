@@ -5,6 +5,8 @@ from typing import Any
 
 import pandas as pd
 
+from app.indicators import _ema
+
 
 def run_ema_crossover_backtest(
     candles: list[list[float]],
@@ -47,8 +49,8 @@ def run_ema_crossover_backtest(
     if (frame["low"] > frame[["open", "close", "high"]].min(axis=1)).any():
         raise ValueError("Candle low is inconsistent")
 
-    fast = frame["close"].ewm(span=12, adjust=False).mean().to_numpy()
-    slow = frame["close"].ewm(span=26, adjust=False).mean().to_numpy()
+    fast = _ema(frame["close"].astype(float).tolist(), 12)
+    slow = _ema(frame["close"].astype(float).tolist(), 26)
     opens = frame["open"].to_numpy(dtype=float)
     closes = frame["close"].to_numpy(dtype=float)
     times = (frame["timestamp"].astype("int64") // 1000).to_numpy()

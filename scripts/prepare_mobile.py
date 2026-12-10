@@ -20,7 +20,7 @@ VENDOR = STATIC / "vendor"
 VENDOR.mkdir(parents=True)
 
 shutil.copy2(SOURCE / "index.html", OUTPUT / "index.html")
-for filename in ["app.js", "style.css", "manifest.webmanifest", "icon.svg"]:
+for filename in ["app.js", "market-math.js", "style.css", "manifest.webmanifest", "icon.svg"]:
     shutil.copy2(SOURCE / filename, STATIC / filename)
 shutil.copytree(SOURCE / "icons", STATIC / "icons")
 shutil.copy2(CHART_SOURCE, VENDOR / "lightweight-charts.standalone.production.js")
@@ -57,10 +57,12 @@ index_file.write_text(html, encoding="utf-8")
 
 worker = OUTPUT / "sw.js"
 worker_text = (SOURCE / "sw.js").read_text(encoding="utf-8")
-worker_text = worker_text.replace(
-    'const CORE = [',
-    'const CORE = ["/static/update.js", "/static/vendor/lightweight-charts.standalone.production.js", '
-)
+if '"/static/update.js"' not in worker_text:
+    worker_text = worker_text.replace(
+        'const CORE = [',
+        'const CORE = ["/static/update.js", ',
+        1,
+    )
 worker.write_text(worker_text, encoding="utf-8")
 
 print(f"Prepared Android web assets at {OUTPUT}")

@@ -51,7 +51,9 @@ jobs:
         run: |
           python -m py_compile scripts/prepare_mobile.py scripts/configure_android.py scripts/write_update_manifest.py
           node --check frontend/app.js
+          node --check frontend/market-math.js
           node --check frontend/update.native.js
+          node --check frontend/sw.js
 
       - name: Install web dependencies
         run: npm install
@@ -139,10 +141,11 @@ jobs:
         shell: bash
         run: |
           if [[ "${{ steps.signing.outputs.has_key }}" == "true" ]]; then
-            APK_PATH="dist/MarketPilot.apk"
+            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
           else
             APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
           fi
+          test -s "$APK_PATH"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK_PATH"
           BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK_PATH")
           echo "$BADGING" | grep -F "package: name='com.marketpilot.lab'"
