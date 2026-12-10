@@ -1,36 +1,37 @@
 name: Build Android APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "frontend/**"
-      - "native/**"
-      - "scripts/**"
+      - "native/android/**"
+      - "app/main.py"
       - "package.json"
-      - "package-lock.json"
+      - "capacitor.config.json"
+      - "scripts/prepare_mobile.py"
+      - "scripts/configure_android.py"
+      - "scripts/write_update_manifest.py"
+      - "THIRD_PARTY_NOTICES.md"
       - ".github/workflows/android.yml"
-  workflow_dispatch:
 
 permissions:
   contents: write
 
-env:
-  APP_VERSION_CODE: ${{ github.run_number }}
-  APP_VERSION_NAME: 0.3.${{ github.run_number }}
-  APP_RELEASE_NOTES: ${{ github.event.head_commit.message || github.event.inputs.reason || 'Manual Android build' }}
+concurrency:
+  group: marketpilot-android-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: npm
+          node-version: "24"
 
       - uses: actions/setup-python@v5
         with:
@@ -44,20 +45,19 @@ jobs:
       - uses: android-actions/setup-android@v4
 
       - name: Install Android SDK platform
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Validate updater and build scripts
         run: |
+          python -m py_compile scripts/prepare_mobile.py scripts/configure_android.py scripts/write_update_manifest.py
           node --check frontend/app.js
           node --check frontend/market-math.js
+          node --check frontend/market-cache.js
           node --check frontend/update.native.js
           node --check frontend/sw.js
-          python -m py_compile scripts/configure_android.py scripts/prepare_mobile.py scripts/write_update_manifest.py
 
       - name: Install web dependencies
-        run: npm ci || npm install
+        run: npm install
 
       - name: Prepare bundled web application
         run: npm run prepare:mobile
@@ -68,18 +68,29 @@ jobs:
           npx cap sync android
 
       - name: Set application version
-        run: echo "APP_VERSION_NAME=${APP_VERSION_NAME}" >> "$GITHUB_ENV"
+        shell: bash
+        run: |
+          echo "APP_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=0.3.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "APP_RELEASE_NOTES=$(git log -1 --pretty=%s)" >> "$GITHUB_ENV"
 
       - name: Prepare stable signing key
         id: signing
+        shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [[ -n "${ANDROID_KEYSTORE_BASE64}" ]]; then
-            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "$RUNNER_TEMP/marketpilot-release.jks"
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
             echo "has_key=true" >> "$GITHUB_OUTPUT"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/marketpilot-release.jks"
+            chmod 600 "$RUNNER_TEMP/marketpilot-release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/marketpilot-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           else
             echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "No stable signing secrets are configured; this run will produce a debug preview only."
           fi
 
       - name: Configure native updater and release signing
