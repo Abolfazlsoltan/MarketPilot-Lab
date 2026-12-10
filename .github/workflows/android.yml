@@ -113,6 +113,57 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
+      - name: Add legacy-compatible APK signatures to debug preview
+        if: steps.signing.outputs.has_key != 'true'
+        shell: bash
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          test -s "$APK_PATH"
+          test -s "$DEBUG_KEYSTORE"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK_PATH"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$DEBUG_KEYSTORE" \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --ks-key-alias androiddebugkey \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out "$RUNNER_TEMP/marketpilot-debug-signed.apk" \
+            "$APK_PATH"
+          cp "$RUNNER_TEMP/marketpilot-debug-signed.apk" "$APK_PATH"
+
+      - name: Verify APK signature and Android package metadata
+        shell: bash
+        run: |
+          if [[ "${{ steps.signing.outputs.has_key }}" == "true" ]]; then
+            APK_PATH="dist/MarketPilot.apk"
+          else
+            APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK_PATH"
+          BADGING=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK_PATH")
+          echo "$BADGING" | grep -F "package: name='com.marketpilot.lab'"
+          echo "$BADGING" | grep -F "sdkVersion:'24'"
+          echo "$BADGING" | grep -F "targetSdkVersion:'36'"
+
+      - name: Install and launch debug APK on Android 13 emulator
+        if: steps.signing.outputs.has_key != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            adb shell am start -n com.marketpilot.lab/.MainActivity
+            sleep 8
+            adb shell pidof com.marketpilot.lab
+
       - name: Prepare release package and checksum
         if: steps.signing.outputs.has_key == 'true'
         run: |
