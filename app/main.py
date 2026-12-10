@@ -3,12 +3,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from typing import Literal
 
 from app.indicators import METHOD, analyze_symbol, clean_candles, split_closed
 from app.market import fetch_candles, fetch_market_snapshot
+from app import assistant as ai_assistant
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +26,19 @@ DEFAULT_SYMBOLS = [
     if s.strip()
 ]
 TIMEFRAMES = {"1h", "4h", "1d"}
+assistant_limiter = ai_assistant.SlidingWindowLimiter(limit=5, window_seconds=60)
+
+
+class AssistantHistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=900)
+
+
+class AssistantChatRequest(BaseModel):
+    question: str = Field(min_length=2, max_length=600)
+    symbol: str = Field(default="BTC/USDT", min_length=5, max_length=24)
+    timeframe: Literal["1h", "4h", "1d"] = "1h"
+    history: list[AssistantHistoryMessage] = Field(default_factory=list, max_length=8)
 app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
 
 
@@ -34,6 +50,62 @@ async def home():
 @app.get("/sw.js")
 async def service_worker():
     return FileResponse(FRONTEND / "sw.js", media_type="application/javascript")
+
+
+@app.get("/api/assistant/status")
+async def assistant_status():
+    return ai_assistant.public_status()
+
+
+@app.post("/api/assistant/chat")
+async def assistant_chat(payload: AssistantChatRequest, request: Request):
+    config = ai_assistant.get_config()
+    if not config.enabled:
+        raise HTTPException(503, "دستیار روی سرور پیکربندی نشده است.")
+    identity = request.client.host if request.client else "unknown"
+    if not assistant_limiter.allow(identity):
+        raise HTTPException(429, "تعداد درخواست‌های دستیار زیاد است؛ یک دقیقه بعد دوباره تلاش کن.")
+
+    symbol = check_symbol(payload.symbol)
+    try:
+        snapshots = await fetch_market_snapshot([symbol], timeframe=payload.timeframe)
+        if not snapshots or snapshots[0].get("error"):
+            raise HTTPException(502, "داده معتبر بازار برای تحلیل دریافت نشد.")
+        item = snapshots[0]
+        analysis = analyze_symbol(item.get("series") or {})
+        market_context = {
+            "symbol": symbol,
+            "timeframe_requested": payload.timeframe,
+            "source": item.get("source") or "public-market-data",
+            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "price": item.get("price"),
+            "change_24h_pct": item.get("change_24h"),
+            "quote_volume_24h": item.get("volume_24h"),
+            "closed_candle_analysis": analysis,
+            "method": METHOD,
+            "mode": "read_only_educational_analysis",
+        }
+        history = [{"role": entry.role, "content": entry.content} for entry in payload.history]
+        answer = await ai_assistant.generate_reply(
+            config, payload.question, history, market_context
+        )
+        return {
+            "answer": answer,
+            "symbol": symbol,
+            "provider": config.provider,
+            "model": config.model,
+            "source": market_context["source"],
+            "fetched_at": market_context["fetched_at"],
+            "disclaimer": "تحلیل آموزشی است؛ توصیه مالی یا دستور معامله نیست.",
+        }
+    except HTTPException:
+        raise
+    except ai_assistant.AssistantNotConfigured:
+        raise HTTPException(503, "دستیار روی سرور پیکربندی نشده است.") from None
+    except ai_assistant.AssistantProviderError as exc:
+        raise HTTPException(502, str(exc)) from None
+    except Exception:
+        raise HTTPException(502, "دریافت داده یا پاسخ دستیار موقتاً ناموفق بود.") from None
 
 
 @app.get("/api/health")

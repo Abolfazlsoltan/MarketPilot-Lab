@@ -29,6 +29,7 @@ jobs:
       - name: Frontend syntax check
         run: |
           node --check frontend/market-mode.js
+          node --check frontend/market-assistant.js
           node --check frontend/app.js
           node --check frontend/market-math.js
           node --check frontend/market-cache.js

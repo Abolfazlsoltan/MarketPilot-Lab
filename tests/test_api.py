@@ -77,3 +77,25 @@ def test_backtest_drops_still_open_candle(monkeypatch):
     response = TestClient(main.app).get("/api/backtest?symbol=BTC/USDT&timeframe=1h&limit=200")
     assert response.status_code == 200
     assert response.json()["open_candle_excluded"] is True
+
+
+
+def test_assistant_status_never_returns_api_key(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.setenv("AI_API_KEY", "do-not-return-this")
+    monkeypatch.setenv("AI_MODEL", "example-model")
+    response = TestClient(main.app).get("/api/assistant/status")
+    assert response.status_code == 200
+    assert response.json()["enabled"] is True
+    assert "do-not-return-this" not in response.text
+
+
+def test_assistant_chat_stays_disabled_without_server_config(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "gemini")
+    monkeypatch.delenv("AI_API_KEY", raising=False)
+    monkeypatch.delenv("AI_MODEL", raising=False)
+    response = TestClient(main.app).post(
+        "/api/assistant/chat",
+        json={"question": "شاخص RSI چه معنایی دارد؟", "symbol": "BTC/USDT"},
+    )
+    assert response.status_code == 503

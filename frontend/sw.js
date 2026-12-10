@@ -1,5 +1,5 @@
-const CACHE = "marketpilot-shell-v10";
-const CORE = ["/", "/static/style.css", "/static/market-math.js", "/static/market-cache.js", "/static/market-security.js", "/static/market-mode.js", "/static/app.js", "/static/manifest.webmanifest", "/static/icon.svg", "/static/vendor/lightweight-charts.standalone.production.js", "/static/icons/scan-search.svg", "/static/icons/chart-line.svg", "/static/icons/wallet.svg", "/static/icons/shield-check.svg", "/static/icons/refresh-cw.svg"];
+const CACHE = "marketpilot-shell-v11";
+const CORE = ["/", "/static/style.css", "/static/market-math.js", "/static/market-cache.js", "/static/market-security.js", "/static/market-mode.js", "/static/app.js", "/static/market-assistant.js", "/static/manifest.webmanifest", "/static/icon.svg", "/static/vendor/lightweight-charts.standalone.production.js", "/static/icons/scan-search.svg", "/static/icons/chart-line.svg", "/static/icons/wallet.svg", "/static/icons/shield-check.svg", "/static/icons/refresh-cw.svg"];
 self.addEventListener("install", event => event.waitUntil(caches.open(CACHE).then(cache => Promise.all(CORE.map(url => cache.add(url).catch(() => {}))))));
 self.addEventListener("activate", event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", event => {

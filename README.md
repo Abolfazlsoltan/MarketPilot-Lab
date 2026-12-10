@@ -82,6 +82,21 @@ The Android workflow assigns an increasing **versionCode** from its GitHub Actio
 
 The virtual portfolio is local to this app installation. It is not a custodial wallet, exchange account, or cloud-synced profile. Clearing app storage or uninstalling the app may remove local practice data. Export a JSON backup before doing so.
 
+## Optional AI assistant
+
+The web app includes an optional, text-only assistant that explains the server-fetched public market snapshot and the existing closed-candle RSI/EMA/MACD analysis. It can compare conditional educational scenarios, but it does not provide direct buy/sell instructions, execute paper actions, or connect to financial accounts.
+
+The AI adapter uses an OpenAI-compatible Chat Completions endpoint. Configure it only in the **FastAPI server environment**:
+
+- `AI_PROVIDER=gemini` or `groq` (or `custom` for another compatible endpoint)
+- `AI_API_KEY` — server-side secret; never place it in frontend files, browser storage, the APK, or Git.
+- `AI_MODEL` — a model currently enabled for the selected provider/account.
+- `AI_BASE_URL` — optional for the built-in Gemini/Groq endpoints; required for `custom`.
+
+The endpoint returns a disabled status until all required settings are present. The API limits the assistant to five requests per minute per client IP and sends only the selected symbol, timeframe, public market figures, computed indicator summary and the recent chat messages. The local virtual portfolio and profile are not included. The Android package currently has no remote FastAPI endpoint configured, so its assistant panel remains disabled until a trusted HTTPS backend is deployed and explicitly connected.
+
+Free-tier availability and model limits vary by provider and can change. Review the provider's data-use terms before enabling it: some free plans may use prompts to improve their services. Do not send personal information, credentials, or private account data to the model. The AI answer is educational and may be incorrect; verify it against the displayed market data.
+
 ## Tests
 
     pip install -r requirements-dev.txt
