@@ -88,6 +88,15 @@ public class MainActivity extends BridgeActivity {{
         encoding="utf-8",
     )
 
+    variables_path = ANDROID / "variables.gradle"
+    variables_gradle = require_file(variables_path)
+    for setting in ("compileSdkVersion", "targetSdkVersion"):
+        pattern = re.compile(rf"(?m)^(\s*{setting}\s*=\s*)\d+(\s*)$")
+        variables_gradle, count = pattern.subn(rf"\g<1>36\g<2>", variables_gradle, count=1)
+        if count != 1:
+            raise SystemExit(f"Could not set stable Android SDK 36 for {setting}.")
+    variables_path.write_text(variables_gradle, encoding="utf-8")
+
     gradle_path = APP / "build.gradle"
     gradle = require_file(gradle_path)
 
