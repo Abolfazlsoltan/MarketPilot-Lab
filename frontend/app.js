@@ -1,7 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const KEY="marketpilot.local.v2", INITIAL=10000, PAPER_FEE_RATE=0.001;
-const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,timer:null,refreshTimer:null,lastScanAt:0};
+const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0};
 const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fa=n=>Number(n||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -82,91 +82,146 @@ function detailBlock(x){
  return '<details class="market-detail"><summary>جزئیات محاسبه</summary><p class="metric-line">RSI ۱۴ یک‌ساعته '+fmt(x.rsi)+' · EMA12 '+fmt(h.ema_fast)+' · EMA26 '+fmt(h.ema_slow)+' · MACD '+fmt(h.macd_hist)+'</p><p class="metric-line">حجم ۲۴س '+compactUsd(x.volume_24h)+' · اطمینان '+confidenceText(x.confidence)+' · آخرین کندل بسته '+when+'</p>'+(reasons?'<ul class="reason-list">'+reasons+'</ul>':'')+'<p class="metric-line">ترکیب امتیاز: ۲۵٪ یک‌ساعته، ۳۵٪ چهارساعته، ۴۰٪ روزانه. توصیه مالی نیست.</p></details>';
 }
 function renderHomeOpportunities(){
- const host=$("homeOpportunities");
- if(!host)return;
- const valid=state.rows.filter(x=>!x.error);
- if(!valid.length){
-  const failed=state.rows.some(x=>x.error);
-  host.innerHTML='<div class="empty-state"><span class="empty-icon">⌁</span><b>'+(failed?"داده بازار دریافت نشد":"در حال دریافت داده‌های بازار")+'</b><small>'+(failed?"اتصال را بررسی کنید و دوباره تلاش کنید.":"قیمت و تاریخچه بازار پس از اتصال نمایش داده می‌شود.")+'</small></div>';
-  return;
- }
- const entries=valid.filter(x=>x.signal==="BUY").sort((a,b)=>b.score-a.score).slice(0,3);
- const heldSymbols=new Set(Object.keys(book.positions));
- const exits=valid.filter(x=>x.signal==="SELL"&&heldSymbols.has(x.symbol)).sort((a,b)=>a.score-b.score).slice(0,3);
- const cards=[];
- for(const x of entries){
-  cards.push('<article class="opportunity-card entry"><div class="opportunity-top"><div class="opportunity-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>$'+priceText(x.price)+'</small></div></div><span class="opportunity-label">فرصت بالقوه ورود</span></div><div class="opportunity-bottom">'+tfChips(x)+'<span class="score-value">امتیاز '+(Number(x.score)>0?"+":"")+fa(x.score)+'</span></div><button class="text-action" type="button" data-open-symbol="'+esc(x.symbol)+'">بررسی جزئیات ←</button></article>');
- }
- for(const x of exits){
-  cards.push('<article class="opportunity-card exit"><div class="opportunity-top"><div class="opportunity-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>$'+priceText(x.price)+'</small></div></div><span class="opportunity-label">بازبینی موقعیت</span></div><div class="opportunity-bottom">'+tfChips(x)+'<span class="score-value">امتیاز '+fa(x.score)+'</span></div><button class="text-action" type="button" data-open-symbol="'+esc(x.symbol)+'">بررسی جزئیات ←</button></article>');
- }
- if(!cards.length){
-  const hasPositions=heldSymbols.size>0;
-  host.innerHTML='<div class="empty-state"><span class="empty-icon">◌</span><b>فعلاً سیگنال هم‌جهت و قوی پیدا نشد</b><small>'+(hasPositions?"موقعیت‌های فعلی نیاز به هشدار خروج ندارند. ":"")+'بهتر است تا شکل‌گیری شرایط روشن‌تر، فقط بازار را زیر نظر بگیری.</small></div>';
- }else host.innerHTML=cards.join("");
- host.querySelectorAll("[data-open-symbol]").forEach(button=>button.addEventListener("click",()=>{
-  navigateTab("markets");
-  $("symbolFilter").value=button.dataset.openSymbol;
-  renderMarket();
- }));
+  const host=$("homeOpportunities");
+  if(!host)return;
+  const valid=state.rows.filter(x=>!x.error&&!x.stale);
+  if(!valid.length){
+    const stale=state.rows.some(x=>x.stale);
+    const failed=state.rows.some(x=>x.error);
+    const heading=stale?"آخرین داده‌ها ذخیره شده‌اند":failed?"داده بازار دریافت نشد":"در حال دریافت داده‌های بازار";
+    const note=stale
+      ?"داده‌های ذخیره‌شده فقط برای مشاهده هستند. برای دیدن وضعیت تازه، اتصال را بررسی و دوباره اسکن کن."
+      :failed?"اتصال را بررسی کنید و دوباره تلاش کنید.":"قیمت و تاریخچه بازار پس از اتصال نمایش داده می‌شود.";
+    host.innerHTML='<div class="empty-state"><span class="empty-icon">⌁</span><b>'+heading+'</b><small>'+note+'</small></div>';
+    return;
+  }
+  const entries=valid.filter(x=>x.signal==="BUY").sort((a,b)=>b.score-a.score).slice(0,3);
+  const heldSymbols=new Set(Object.keys(book.positions));
+  const exits=valid.filter(x=>x.signal==="SELL"&&heldSymbols.has(x.symbol)).sort((a,b)=>a.score-b.score).slice(0,3);
+  const cards=[];
+  for(const x of entries){
+    cards.push('<article class="opportunity-card entry"><div class="opportunity-top"><div class="opportunity-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>$'+priceText(x.price)+'</small></div></div><span class="opportunity-label">شرایط مثبت برای بررسی</span></div><div class="opportunity-bottom">'+tfChips(x)+'<span class="score-value">امتیاز '+(Number(x.score)>0?"+":"")+fa(x.score)+'</span></div><button class="text-action" type="button" data-open-symbol="'+esc(x.symbol)+'">بررسی جزئیات ←</button></article>');
+  }
+  for(const x of exits){
+    cards.push('<article class="opportunity-card exit"><div class="opportunity-top"><div class="opportunity-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>$'+priceText(x.price)+'</small></div></div><span class="opportunity-label">بازبینی موقعیت مجازی</span></div><div class="opportunity-bottom">'+tfChips(x)+'<span class="score-value">امتیاز '+fa(x.score)+'</span></div><button class="text-action" type="button" data-open-symbol="'+esc(x.symbol)+'">بررسی جزئیات ←</button></article>');
+  }
+  if(!cards.length){
+    const hasPositions=heldSymbols.size>0;
+    host.innerHTML='<div class="empty-state"><span class="empty-icon">◌</span><b>فعلاً سیگنال هم‌جهت و قوی پیدا نشد</b><small>'+(hasPositions?"موقعیت‌های مجازی فعلی نیاز به بازبینی دارند. ":"")+'تا شکل‌گیری شرایط روشن‌تر، فقط بازار را زیر نظر بگیر.</small></div>';
+  }else host.innerHTML=cards.join("");
+  host.querySelectorAll("[data-open-symbol]").forEach(button=>button.addEventListener("click",()=>{
+    navigateTab("markets");
+    $("symbolFilter").value=button.dataset.openSymbol;
+    renderMarket();
+  }));
 }
 function renderMarket(){
- const q=$("symbolFilter").value.trim().toUpperCase();
- const rows=state.rows.filter(x=>!q||String(x.symbol||"").toUpperCase().includes(q));
- const host=$("marketRows");
- host.innerHTML=rows.length?rows.map(x=>{
-  if(x.error)return '<article class="market-item"><div class="market-asset"><span class="coin-mark">!</span><div><b>'+esc(x.symbol)+'</b><small class="negative">'+esc(x.error)+'</small></div></div></article>';
-  const change=Number(x.change_24h),signal=x.signal||"HOLD",score=Number(x.score||0);
-  const changeClass=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
-  return '<article class="market-item"><div class="market-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>RSI یک‌ساعته: '+(x.rsi??"—")+' · امتیاز '+(score>0?"+":"")+fa(score)+'</small></div></div><div class="market-price"><b>$'+priceText(x.price)+'</b><small class="'+changeClass+'">'+changeText(x.change_24h)+'</small></div><div class="market-bottom"><div class="market-analysis"><span class="signal '+esc(signal)+'">'+signalText(signal)+'</span>'+tfChips(x)+'</div><div class="trade-buttons"><button data-side="buy" data-symbol="'+esc(x.symbol)+'">تمرین خرید</button><button data-side="sell" data-symbol="'+esc(x.symbol)+'">تمرین فروش</button></div></div>'+detailBlock(x)+'</article>';
- }).join(""):'<div class="empty-state"><b>موردی پیدا نشد</b><small>عبارت جست‌وجو را تغییر بده یا بازار را دوباره اسکن کن.</small></div>';
- host.querySelectorAll("[data-side]").forEach(button=>button.addEventListener("click",()=>openTrade(button.dataset.side,button.dataset.symbol)));
+  const q=$("symbolFilter").value.trim().toUpperCase();
+  const rows=state.rows.filter(x=>!q||String(x.symbol||"").toUpperCase().includes(q));
+  const host=$("marketRows");
+  host.innerHTML=rows.length?rows.map(x=>{
+    if(x.error)return '<article class="market-item"><div class="market-asset"><span class="coin-mark">!</span><div><b>'+esc(x.symbol)+'</b><small class="negative">'+esc(x.error)+'</small></div></div></article>';
+    const change=Number(x.change_24h),signal=x.signal||"HOLD",score=Number(x.score||0);
+    const changeClass=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
+    const tradable=!x.stale&&Number.isFinite(Number(x.price))&&Number(x.price)>0;
+    const staleBadge=x.stale?'<span class="stale-label">داده ذخیره‌شده · فقط مشاهده</span>':"";
+    const disabled=tradable?"":' disabled title="برای تمرین، قیمت تازه و معتبر لازم است"';
+    return '<article class="market-item"><div class="market-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>RSI یک‌ساعته: '+(x.rsi??"—")+' · امتیاز '+(score>0?"+":"")+fa(score)+' '+staleBadge+'</small></div></div><div class="market-price"><b>$'+priceText(x.price)+'</b><small class="'+changeClass+'">'+changeText(x.change_24h)+'</small></div><div class="market-bottom"><div class="market-analysis"><span class="signal '+esc(signal)+'">'+signalText(signal)+'</span>'+tfChips(x)+'</div><div class="trade-buttons"><button data-side="buy" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین خرید</button><button data-side="sell" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین فروش</button></div></div>'+detailBlock(x)+'</article>';
+  }).join(""):'<div class="empty-state"><b>موردی پیدا نشد</b><small>عبارت جست‌وجو را تغییر بده یا بازار را دوباره اسکن کن.</small></div>';
+  host.querySelectorAll("[data-side]").forEach(button=>{
+    if(!button.disabled)button.addEventListener("click",()=>openTrade(button.dataset.side,button.dataset.symbol));
+  });
 }
 function drawChart(candles){const host=$("priceChart");const rows=window.MarketMath?MarketMath.cleanCandles(candles):(Array.isArray(candles)?candles:[]);if(!window.LightweightCharts||rows.length<2){if(state.chart){state.chart.remove();state.chart=null;}host.innerHTML='<div class="chart-placeholder">نمودار پس از دریافت کندل معتبر نمایش داده می‌شود.</div>';return;}host.innerHTML="";if(state.chartObserver){state.chartObserver.disconnect();state.chartObserver=null;}if(state.chart){state.chart.remove();state.chart=null;}const height=host.clientHeight||178;try{state.chart=LightweightCharts.createChart(host,{width:host.clientWidth||320,height:height,layout:{background:{color:"transparent"},textColor:"#91a4ba"},grid:{vertLines:{color:"#1b2b3e"},horzLines:{color:"#1b2b3e"}},rightPriceScale:{borderColor:"#26394e"},timeScale:{borderColor:"#26394e",timeVisible:true}});const series=state.chart.addCandlestickSeries({upColor:"#47d6a0",downColor:"#ff7184",borderVisible:false,wickUpColor:"#47d6a0",wickDownColor:"#ff7184"});const data=[];let last=0;for(const c of rows){const time=Math.floor(Number(c[0])/1000);if(!Number.isFinite(time)||time<=last)continue;last=time;data.push({time:time,open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4])});}if(data.length<2)throw new Error("short");series.setData(data);state.chart.timeScale().fitContent();if(window.ResizeObserver){state.chartObserver=new ResizeObserver(()=>{if(state.chart)state.chart.applyOptions({width:host.clientWidth,height:host.clientHeight||178});});state.chartObserver.observe(host);}}catch(error){if(state.chart){state.chart.remove();state.chart=null;}host.innerHTML='<div class="chart-placeholder">نمودار این داده قابل رسم نیست.</div>';console.warn("chart",error);}}
-function openTrade(side,symbol){const row=state.rows.find(x=>x.symbol===symbol);if(!row||row.error)return;state.trade={side,symbol};$("dialogTitle").textContent=(side==="buy"?"خرید آزمایشی ":"فروش آزمایشی ")+symbol;$("tradePrice").value=row.price;$("tradeAmount").value="";estimate();$("tradeDialog").showModal();}
+function openTrade(side,symbol){const row=state.rows.find(x=>x.symbol===symbol);if(!row||row.error||row.stale||!Number.isFinite(Number(row.price))||Number(row.price)<=0){notify("برای شروع تمرین، قیمت تازه و معتبر لازم است.");return;}state.trade={side,symbol};$("dialogTitle").textContent=(side==="buy"?"خرید آزمایشی ":"فروش آزمایشی ")+symbol;$("tradePrice").value=row.price;$("tradeAmount").value="";estimate();$("tradeDialog").showModal();}
 function estimate(){const gross=Number($("tradePrice").value)*Number($("tradeAmount").value),fee=gross*PAPER_FEE_RATE;$("tradeEstimate").textContent="ارزش سفارش: $"+money(gross)+" · کارمزد تخمینی ۰٫۱٪: $"+money(fee);}
 function executeTrade(){if(!state.trade)return;const {side,symbol}=state.trade,price=Number($("tradePrice").value),amount=Number($("tradeAmount").value);if(!Number.isFinite(price)||!Number.isFinite(amount)||price<=0||amount<=0){notify("قیمت و مقدار باید بزرگ‌تر از صفر باشند.");return;}const total=price*amount,fee=total*PAPER_FEE_RATE;let p=book.positions[symbol];if(side==="buy"){const debit=total+fee;if(debit>book.cash){notify("با احتساب کارمزد ۰٫۱٪، موجودی مجازی کافی نیست.");return;}if(!p)p=book.positions[symbol]={amount:0,avgPrice:0,lastPrice:price};const n=p.amount+amount;p.avgPrice=(p.avgPrice*p.amount+debit)/n;p.amount=n;p.lastPrice=price;book.cash-=debit;}else{if(!p||amount>p.amount+1e-10){notify("مقدار دارایی برای فروش کافی نیست.");return;}const pnl=(total-fee)-p.avgPrice*amount;book.closedTrades.push({symbol,pnl,amount,price,fee,time:new Date().toISOString()});p.amount-=amount;p.lastPrice=price;book.cash+=total-fee;if(p.amount<1e-10)delete book.positions[symbol];}book.history.push({side,symbol,price,amount,fee,time:new Date().toISOString()});book.history=book.history.slice(-200);book.closedTrades=book.closedTrades.slice(-500);save();renderPortfolio();$("tradeDialog").close();notify("معامله آزمایشی ثبت شد.");}
 function openCash(action){state.cashAction=action;$("cashTitle").textContent=action==="deposit"?"واریز مجازی":"برداشت مجازی";$("cashAmount").value="";$("cashDialog").showModal();}
 function executeCash(){const amount=Number($("cashAmount").value);if(!Number.isFinite(amount)||amount<=0){notify("مبلغ معتبر وارد کنید.");return;}if(state.cashAction==="withdraw"&&amount>book.cash){notify("موجودی آزاد کافی نیست.");return;}const deposit=state.cashAction==="deposit";book.cash+=deposit?amount:-amount;book.externalFlows+=deposit?amount:-amount;book.history.push({side:deposit?"DEMO_DEPOSIT":"DEMO_WITHDRAW",symbol:"USDT",price:1,amount,time:new Date().toISOString()});save();renderPortfolio();$("cashDialog").close();notify("موجودی مجازی تغییر کرد.");}
 async function scan(silent=false){
- if(state.scanning)return;
- state.scanning=true;
- const button=$("scanBtn");
- if(button)button.disabled=true;
- $("scanStatus").textContent="در حال دریافت و مقایسه داده‌ها…";
- try{
-  const tf=$("timeframe").value,d=await api("/api/scan?timeframe="+encodeURIComponent(tf));
-  state.rows=Array.isArray(d.results)?d.results:[];
-  renderMarket();renderHomeOpportunities();renderPortfolio();
-  const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
-  if(btc&&!btc.error){
-   const change=Number(btc.change_24h);
-   $("btcPrice").textContent=Number.isFinite(Number(btc.price))?"$"+priceText(btc.price):"—";
-   $("btcChange").textContent=changeText(btc.change_24h);
-   $("btcChange").className=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
-   $("btcSignal").textContent=signalText(btc.signal);
-   try{
-    const candles=await api("/api/candles?symbol=BTC%2FUSDT&timeframe="+encodeURIComponent(tf));
-    drawChart(candles.candles);
-    $("chartTimeframe").textContent=$("timeframe").selectedOptions[0].textContent;
-   }catch(chartError){console.warn("BTC chart could not refresh",chartError);}
+  if(state.scanning){state.scanAgain=true;return;}
+  state.scanning=true;
+  const button=$("scanBtn");
+  if(button)button.disabled=true;
+  $("scanStatus").textContent="در حال دریافت و مقایسه داده‌ها…";
+  try{
+    const tf=$("timeframe").value;
+    const d=await api("/api/scan?timeframe="+encodeURIComponent(tf));
+    const incoming=Array.isArray(d.results)?d.results:[];
+    state.rows=window.MarketCache
+      ?window.MarketCache.merge(state.rows,incoming,Date.now())
+      :incoming;
+    if(window.MarketCache)window.MarketCache.save(state.rows,tf,d.source);
+    renderMarket();renderHomeOpportunities();renderPortfolio();
+
+    const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
+    if(btc&&!btc.error){
+      const change=Number(btc.change_24h);
+      $("btcPrice").textContent=Number.isFinite(Number(btc.price))?"$"+priceText(btc.price):"—";
+      $("btcChange").textContent=changeText(btc.change_24h);
+      $("btcChange").className=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
+      $("btcSignal").textContent=btc.stale?"داده ذخیره‌شده":signalText(btc.signal);
+      if(!btc.stale){
+        try{
+          const candles=await api("/api/candles?symbol=BTC%2FUSDT&timeframe="+encodeURIComponent(tf));
+          drawChart(candles.candles);
+          $("chartTimeframe").textContent=$("timeframe").selectedOptions[0].textContent;
+        }catch(chartError){console.warn("BTC chart could not refresh",chartError);}
+      }
+    }
+
+    const freshCount=state.rows.filter(x=>!x.error&&!x.stale).length;
+    const staleCount=state.rows.filter(x=>!x.error&&x.stale).length;
+    const failedCount=state.rows.filter(x=>x.error).length;
+    const source=d.source==="binance-public"?"داده عمومی Binance":"داده بازار";
+    if(freshCount){
+      state.lastScanAt=Date.now();
+      const stamp=new Date(state.lastScanAt).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
+      $("lastScanAt").textContent="آخرین دریافت تازه: "+stamp+" · "+source+" · محاسبه بر پایه کندل بسته";
+      $("scanStatus").textContent=staleCount
+        ?freshCount+" نماد تازه · "+staleCount+" نماد با داده ذخیره‌شده"
+        :freshCount+" رمزارز به‌روز شد";
+      if(!silent)notify(staleCount
+        ?"بخشی از بازار به‌روز نشد؛ داده قبلی برای مشاهده نگه داشته شد."
+        :"تحلیل بازار به‌روزرسانی شد.");
+    }else if(staleCount){
+      $("scanStatus").textContent="اتصال تازه برقرار نشد · داده ذخیره‌شده";
+      const times=state.rows.filter(x=>x.stale&&Number(x.updatedAt)>0).map(x=>Number(x.updatedAt));
+      const last=times.length?Math.max(...times):0;
+      $("lastScanAt").textContent=last
+        ?"آخرین داده معتبر: "+new Date(last).toLocaleString("fa-IR")+" · فقط مشاهده"
+        :"داده ذخیره‌شده در دسترس است · فقط مشاهده";
+      if(!silent)notify("داده تازه دریافت نشد؛ آخرین اطلاعات سالم فقط برای مشاهده نمایش داده می‌شود.");
+    }else{
+      $("scanStatus").textContent=failedCount
+        ?"داده بازار دریافت نشد"
+        :"پاسخ معتبری از بازار دریافت نشد";
+      if(!silent)notify("داده بازار دریافت نشد. اتصال را بررسی و دوباره تلاش کن.");
+    }
+  }catch(error){
+    if(window.MarketCache){
+      state.rows=window.MarketCache.merge(state.rows,[],Date.now());
+      window.MarketCache.save(state.rows,$("timeframe").value,"cached");
+    }
+    renderMarket();renderHomeOpportunities();renderPortfolio();
+    const staleCount=state.rows.filter(x=>!x.error&&x.stale).length;
+    $("scanStatus").textContent=staleCount
+      ?"اتصال ناموفق · داده ذخیره‌شده"
+      :"اتصال به داده بازار ناموفق بود";
+    if(staleCount){
+      $("lastScanAt").textContent="آخرین داده معتبر برای مشاهده نگه داشته شده است.";
+    }
+    if(!silent)notify(staleCount
+      ?"اتصال برقرار نشد؛ داده قدیمی فقط برای مشاهده است."
+      :friendlyError(error));
+  }finally{
+    state.scanning=false;
+    if(button)button.disabled=false;
+    if(state.scanAgain){
+      state.scanAgain=false;
+      scan(true);
+    }
   }
-  state.lastScanAt=Date.now();
-  const stamp=new Date(state.lastScanAt).toLocaleTimeString("fa-IR",{hour:"2-digit",minute:"2-digit"});
-  const source=d.source==="binance-public"?"داده عمومی Binance":"داده بازار";
-  $("lastScanAt").textContent="آخرین به‌روزرسانی: "+stamp+" · "+source+" · کندل بسته · هر ۵ دقیقه";
-  const count=state.rows.filter(x=>!x.error).length;
-  const failed=state.rows.length-count;
-  $("scanStatus").textContent=failed?count+" از "+state.rows.length+" نماد":count+" رمزارز تحلیل شد";
-  if(count&&!silent)notify("تحلیل بازار به‌روزرسانی شد.");
-  else if(!count&&!silent)notify("داده بازار دریافت نشد.");
- }catch(error){
-  $("scanStatus").textContent="اتصال به داده بازار ناموفق بود";
-  if(!silent)notify(friendlyError(error));
- }finally{
-  state.scanning=false;
-  if(button)button.disabled=false;
- }
 }
 async function runBacktest(){const button=$("backtestBtn");button.disabled=true;$("backtestStatus").textContent="دریافت تاریخچه و شبیه‌سازی معاملات…";$("backtestResults").innerHTML='<div class="chart-placeholder">در حال محاسبه…</div>';try{const symbol=$("backtestSymbol").value,tf=$("timeframe").value;const d=await api("/api/backtest?symbol="+encodeURIComponent(symbol)+"&timeframe="+encodeURIComponent(tf));const m=d.metrics;const val=(v)=>v===null?"—":Number(v).toFixed(2);const edge=Number(m.total_return_pct)-Number(m.buy_hold_return_pct);$("backtestStatus").textContent=d.candles_used+" کندل بسته‌شده · کارمزد "+d.config.fee_pct+"٪ · لغزش "+d.config.slippage_pct+"٪"+(d.open_candle_excluded?" · کندل باز آخر حذف شد":"");const pnlClass=m.net_profit>=0?"positive":"negative";const cells=[["بازده کل",val(m.total_return_pct)+"٪"],["سود/زیان خالص",(m.net_profit>=0?"+":"")+money(m.net_profit)+" USDT"],["تعداد معاملات",fa(m.trade_count)],["نرخ برد",val(m.win_rate_pct)+"٪"],["حداکثر افت سرمایه",val(m.max_drawdown_pct)+"٪"],["Profit Factor",m.profit_factor===null?"—":val(m.profit_factor)],["کارمزد پرداختی",money(m.fees_paid)+" USDT"],["بازده خرید و نگهداری",val(m.buy_hold_return_pct)+"٪"],["اختلاف با خرید و نگهداری",(Number.isFinite(edge)?(edge>=0?"+":"")+edge.toFixed(2):"—")+" واحد"]];const trades=d.trades.length?'<div class="table-wrap backtest-trades"><table><thead><tr><th>ورود</th><th>خروج</th><th>قیمت ورود</th><th>قیمت خروج</th><th>سود/زیان</th></tr></thead><tbody>'+d.trades.slice(-12).reverse().map(t=>'<tr><td>'+new Date(t.entry_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+new Date(t.exit_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+money(t.entry_price)+'</td><td>'+money(t.exit_price)+'</td><td class="'+(t.pnl>=0?"positive":"negative")+'">'+(t.pnl>=0?"+":"")+money(t.pnl)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">در این بازه هیچ معامله‌ای بر اساس قوانین استراتژی ایجاد نشد.</div>';$("backtestResults").innerHTML='<div class="backtest-metrics">'+cells.map(([k,v])=>'<div class="backtest-metric"><small>'+k+'</small><b class="'+(k==="سود/زیان خالص"?pnlClass:"")+'">'+v+'</b></div>').join("")+'</div>'+trades;}catch(e){$("backtestStatus").textContent=e.message;$("backtestResults").innerHTML='<div class="empty negative">'+esc(e.message)+'</div>';}finally{button.disabled=false;}}
 function exportBackup(){const payload={app:"MarketPilot Lab",backup_version:1,exported_at:new Date().toISOString(),data:book};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="marketpilot-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);notify("فایل پشتیبان ساخته شد.");}
@@ -193,4 +248,19 @@ if(state.refreshTimer)clearInterval(state.refreshTimer);
 state.refreshTimer=setInterval(()=>{if(!document.hidden)scan(true);},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.lastScanAt&&Date.now()-state.lastScanAt>300000)scan(true);});
 if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
-renderProfile();renderPortfolio();renderHomeOpportunities();scan();
+renderProfile();renderPortfolio();
+const cachedMarket=window.MarketCache?.load();
+if(cachedMarket){
+  state.rows=cachedMarket.rows;
+  if(["1h","4h","1d"].includes(cachedMarket.timeframe))$("timeframe").value=cachedMarket.timeframe;
+  renderMarket();renderHomeOpportunities();renderPortfolio();
+  const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
+  if(btc){
+    $("btcPrice").textContent=Number.isFinite(Number(btc.price))?"$"+priceText(btc.price):"—";
+    $("btcChange").textContent=changeText(btc.change_24h);
+    $("btcSignal").textContent="داده ذخیره‌شده";
+  }
+  $("scanStatus").textContent="آخرین داده ذخیره‌شده · در انتظار اتصال";
+  $("lastScanAt").textContent="آخرین داده معتبر: "+new Date(cachedMarket.savedAt).toLocaleString("fa-IR")+" · فقط مشاهده";
+}
+scan();

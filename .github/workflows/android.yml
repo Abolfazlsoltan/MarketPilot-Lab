@@ -120,9 +120,16 @@ jobs:
         shell: bash
         run: |
           APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
-          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          DEBUG_KEYSTORE="$RUNNER_TEMP/marketpilot-debug.keystore"
           test -s "$APK_PATH"
-          test -s "$DEBUG_KEYSTORE"
+          keytool -genkeypair -noprompt \
+            -keystore "$DEBUG_KEYSTORE" \
+            -storetype JKS \
+            -storepass android \
+            -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -v 4 "$APK_PATH"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$DEBUG_KEYSTORE" \
