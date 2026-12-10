@@ -1,49 +1,150 @@
 name: Build Android APK
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - "frontend/**"
+      - "native/android/**"
       - "app/main.py"
       - "package.json"
       - "capacitor.config.json"
       - "scripts/prepare_mobile.py"
+      - "scripts/configure_android.py"
+      - "scripts/write_update_manifest.py"
+      - "THIRD_PARTY_NOTICES.md"
       - ".github/workflows/android.yml"
+
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: marketpilot-android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install web dependencies
-        run: npm install
-      - name: Prepare bundled web application
-        run: npm run prepare:mobile
-      - name: Add Android project
-        run: npx cap add android
-      - name: Sync Capacitor
-        run: npx cap sync android
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
+
       - uses: android-actions/setup-android@v4
+
       - name: Install Android SDK platform
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-      - name: Build debug APK
+
+      - name: Validate updater and build scripts
+        run: |
+          python -m py_compile scripts/prepare_mobile.py scripts/configure_android.py scripts/write_update_manifest.py
+          node --check frontend/update.native.js
+
+      - name: Install web dependencies
+        run: npm install
+
+      - name: Prepare bundled web application
+        run: npm run prepare:mobile
+
+      - name: Add and sync Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Set application version
+        shell: bash
+        run: |
+          echo "APP_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "APP_VERSION_NAME=0.3.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "APP_RELEASE_NOTES=$(git log -1 --pretty=%s)" >> "$GITHUB_ENV"
+
+      - name: Prepare stable signing key
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/marketpilot-release.jks"
+            chmod 600 "$RUNNER_TEMP/marketpilot-release.jks"
+            keytool -list -keystore "$RUNNER_TEMP/marketpilot-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "No stable signing secrets are configured; this run will produce a debug preview only."
+          fi
+
+      - name: Configure native updater and release signing
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/marketpilot-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python scripts/configure_android.py
+
+      - name: Build signed release APK
+        if: steps.signing.outputs.has_key == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/marketpilot-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Build debug preview APK
+        if: steps.signing.outputs.has_key != 'true'
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Prepare release package and checksum
+        if: steps.signing.outputs.has_key == 'true'
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MarketPilot.apk
+          python scripts/write_update_manifest.py dist/MarketPilot.apk
+
+      - name: Upload signed APK artifact
+        if: steps.signing.outputs.has_key == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          name: MarketPilot-Android-debug
+          name: MarketPilot-Android-signed-${{ env.APP_VERSION_NAME }}
+          path: dist/MarketPilot.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload debug preview artifact
+        if: steps.signing.outputs.has_key != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarketPilot-Android-debug-preview
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Android release for in-app updates
+        if: steps.signing.outputs.has_key == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION_NAME }}
+          name: MarketPilot ${{ env.APP_VERSION_NAME }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/MarketPilot.apk
+            dist/MarketPilot-update.json

@@ -1,0 +1,140 @@
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG = json.loads((ROOT / "capacitor.config.json").read_text(encoding="utf-8"))
+APP_ID = CONFIG["appId"]
+ANDROID = ROOT / "android"
+APP = ANDROID / "app"
+JAVA_PACKAGE = APP / "src" / "main" / "java" / Path(*APP_ID.split("."))
+RES_XML = APP / "src" / "main" / "res" / "xml"
+
+
+def require_file(path: Path) -> str:
+    if not path.exists():
+        raise SystemExit(f"Android project file missing: {path.relative_to(ROOT)}")
+    return path.read_text(encoding="utf-8")
+
+
+def main() -> None:
+    if not ANDROID.exists():
+        raise SystemExit("Android project not found. Run npx cap add android first.")
+
+    JAVA_PACKAGE.mkdir(parents=True, exist_ok=True)
+    RES_XML.mkdir(parents=True, exist_ok=True)
+
+    plugin_source = ROOT / "native" / "android" / "MarketPilotUpdaterPlugin.java"
+    shutil.copy2(plugin_source, JAVA_PACKAGE / "MarketPilotUpdaterPlugin.java")
+
+    main_activity = JAVA_PACKAGE / "MainActivity.java"
+    main_activity.write_text(
+        f"""package {APP_ID};
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {{
+    @Override
+    public void onCreate(Bundle savedInstanceState) {{
+        registerPlugin(MarketPilotUpdaterPlugin.class);
+        super.onCreate(savedInstanceState);
+    }}
+}}
+""",
+        encoding="utf-8",
+    )
+
+    manifest_path = APP / "src" / "main" / "AndroidManifest.xml"
+    manifest = require_file(manifest_path)
+    for permission in (
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+    ):
+        if permission not in manifest:
+            manifest = manifest.replace(
+                "<application",
+                f'    <uses-permission android:name="{permission}" />\n\n    <application',
+                1,
+            )
+
+    if "androidx.core.content.FileProvider" not in manifest:
+        provider = """
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="@@APPID@@.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+""".replace("@@APPID@@", "${applicationId}")
+        manifest = manifest.replace("</application>", provider + "\n    </application>", 1)
+
+    if "@xml/file_paths" not in manifest:
+        raise SystemExit("FileProvider is present but its @xml/file_paths configuration is missing.")
+
+    manifest_path.write_text(manifest, encoding="utf-8")
+    (RES_XML / "file_paths.xml").write_text(
+        """<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="marketpilot_updates" path="marketpilot-updates/" />
+</paths>
+""",
+        encoding="utf-8",
+    )
+
+    gradle_path = APP / "build.gradle"
+    gradle = require_file(gradle_path)
+    code_pattern = re.compile(r"(?m)^(\s*)versionCode\s+\d+\s*$")
+    name_pattern = re.compile(r"(?m)^(\s*)versionName\s+['\"][^'\"]+['\"]\s*$")
+    gradle, code_count = code_pattern.subn(
+        r'\1versionCode (System.getenv("APP_VERSION_CODE") ?: "100001").toInteger()',
+        gradle,
+        count=1,
+    )
+    gradle, name_count = name_pattern.subn(
+        r'\1versionName (System.getenv("APP_VERSION_NAME") ?: "0.3.0")',
+        gradle,
+        count=1,
+    )
+    if code_count != 1 or name_count != 1:
+        raise SystemExit("Could not safely set Android versionCode/versionName in app/build.gradle.")
+
+    signing_block = """
+// MarketPilot release signing is supplied only through GitHub Actions secrets.
+def mpStoreFile = System.getenv('ANDROID_KEYSTORE_PATH')
+def mpStorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def mpKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def mpKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+if (mpStoreFile && mpStorePassword && mpKeyAlias && mpKeyPassword) {
+    android {
+        signingConfigs {
+            marketPilotRelease {
+                storeFile new File(mpStoreFile)
+                storePassword mpStorePassword
+                keyAlias mpKeyAlias
+                keyPassword mpKeyPassword
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig signingConfigs.marketPilotRelease
+            }
+        }
+    }
+}
+"""
+    if "MarketPilot release signing" not in gradle:
+        gradle += "\n" + signing_block
+    gradle_path.write_text(gradle, encoding="utf-8")
+
+    print("Configured the native updater, Android install permission, app version and optional release signing.")
+
+
+if __name__ == "__main__":
+    main()

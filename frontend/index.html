@@ -1,18 +1,244 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f"><meta name="description" content="MarketPilot؛ آزمایشگاه تحلیل و معامله‌گری تمرینی رمزارز"><link rel="manifest" href="/static/manifest.webmanifest"><link rel="stylesheet" href="/static/style.css"><title>MarketPilot | آزمایشگاه معامله‌گری</title></head>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08131f">
+  <meta name="description" content="MarketPilot؛ آزمایشگاه آموزشی بررسی بازار رمزارز و تمرین مجازی">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="stylesheet" href="/static/style.css">
+  <title>MarketPilot | آزمایشگاه یادگیری رمزارز</title>
+</head>
 <body>
-<header class="topbar"><a class="brand" href="#"><span class="brand-mark">M</span><span><b>MarketPilot</b><small>آزمایشگاه معامله‌گری</small></span></a><nav class="main-nav"><a href="#overview">نمای کلی</a><a href="#markets">بازارها</a><a href="#portfolio">سبد من</a><a href="#account">حساب کاربری</a></nav><div class="top-actions"><span class="mode-pill">● محیط تمرینی</span><button id="accountBtn" class="avatar">م</button></div></header>
-<main class="shell">
-<section class="welcome" id="overview"><div><p class="eyebrow">CRYPTO INTELLIGENCE · نسخه آزمایشی</p><h1>سلام، <span id="welcomeName">معامله‌گر</span> 👋</h1><p class="muted">بازار را بررسی کن، استراتژی‌ات را بسنج و بدون ریسک پول واقعی یاد بگیر.</p></div><div class="welcome-actions"><label>بازه تحلیل<select id="timeframe"><option value="1h">۱ ساعته</option><option value="4h">۴ ساعته</option><option value="1d">روزانه</option></select></label><button id="scanBtn" class="btn primary">⟳ اسکن بازار</button></div></section>
-<section class="stats-grid"><article class="stat"><span>ارزش کل سبد</span><strong id="equity">$10,000</strong><small>ارزش موجودی و دارایی‌ها</small></article><article class="stat"><span>موجودی آزاد</span><strong id="cash">$10,000</strong><small>USDT قابل استفاده</small></article><article class="stat"><span>سود و زیان کل</span><strong id="totalPnl">$0</strong><small id="pnlPercent">۰٪ بازده</small></article><article class="stat"><span>دارایی‌های باز</span><strong id="openPositions">۰</strong><small>موقعیت فعال</small></article></section>
-<section class="content-grid"><article class="panel"><div class="panel-heading"><div><p class="eyebrow">MARKET OVERVIEW</p><h2>نمای بازار</h2></div><span class="live-label">● داده عمومی بازار</span></div><div class="market-summary"><div><small>قیمت بیت‌کوین</small><strong id="btcPrice">—</strong></div><div><small>تغییر ۲۴ ساعت</small><strong id="btcChange">—</strong></div><div><small>سیگنال فعلی</small><strong id="btcSignal">—</strong></div></div><div id="priceChart" class="chart-area"><div class="chart-placeholder">برای نمایش نمودار، بازار را اسکن کنید.</div></div><div class="chart-foot"><span>نمودار کندل BTC/USDT</span><span id="chartTimeframe">۱ ساعته</span></div></article>
-<article class="panel"><div class="panel-heading"><div><p class="eyebrow">YOUR PRACTICE</p><h2>وضعیت تمرین</h2></div><span class="soft-icon">✦</span></div><div class="practice-balance"><small>سرمایه مجازی آزاد</small><strong id="practiceBalance">$10,000</strong><p>موجودی آغازین: ۱۰٬۰۰۰ تتر مجازی</p></div><div class="practice-row"><span>معاملات انجام‌شده</span><b id="tradeCount">۰</b></div><div class="practice-row"><span>معاملات سودده بسته‌شده</span><b id="winCount">۰</b></div><div class="practice-row"><span>نرخ موفقیت</span><b id="winRate">—</b></div><div class="practice-actions"><button id="capitalBtn" class="btn secondary wide">تنظیم سرمایه اولیه</button><button id="resetBtn" class="btn secondary wide">شروع دوباره تمرین</button></div></article></section>
-<section class="panel" id="markets"><div class="panel-heading"><div><p class="eyebrow">MARKET SCANNER</p><h2>رادار رمزارزها</h2><p class="muted small">سیگنال‌ها آموزشی‌اند و تضمین سود نیستند.</p></div><div class="scanner-tools"><input id="symbolFilter" placeholder="جست‌وجوی نماد…"><span id="scanStatus" class="status">آماده اسکن</span></div></div><div class="table-wrap"><table><thead><tr><th>دارایی</th><th>قیمت</th><th>تغییر ۲۴ساعت</th><th>RSI</th><th>امتیاز</th><th>وضعیت</th><th>اقدام</th></tr></thead><tbody id="marketRows"><tr><td colspan="7" class="empty">برای دریافت قیمت‌ها، اسکن بازار را اجرا کنید.</td></tr></tbody></table></div></section>
-<section class="panel backtest-panel" id="backtest"><div class="panel-heading"><div><p class="eyebrow">STRATEGY LAB</p><h2>آزمایش استراتژی (Backtest)</h2><p class="muted small">استراتژی تقاطع EMA ۱۲/۲۶ روی داده تاریخی؛ اجرای معامله در کندل بعدی با کارمزد و لغزش قیمت.</p></div><div class="scanner-tools"><select id="backtestSymbol" aria-label="نماد بک‌تست"><option>BTC/USDT</option><option>ETH/USDT</option><option>BNB/USDT</option><option>SOL/USDT</option><option>XRP/USDT</option><option>ADA/USDT</option><option>DOGE/USDT</option></select><button id="backtestBtn" class="btn primary">اجرای بک‌تست</button></div></div><div id="backtestStatus" class="status">برای بررسی عملکرد گذشته استراتژی، بک‌تست را اجرا کنید.</div><div id="backtestResults" class="backtest-results"><div class="chart-placeholder">نتایج بک‌تست پس از اجرا اینجا نمایش داده می‌شود.</div></div></section>
-<section class="lower-grid" id="portfolio"><article class="panel"><div class="panel-heading"><div><p class="eyebrow">PORTFOLIO</p><h2>دارایی‌های من</h2></div><span id="positionCount" class="count-tag">۰ موقعیت</span></div><div id="positions" class="empty">هنوز موقعیت بازی نداری.</div></article><article class="panel"><div class="panel-heading"><div><p class="eyebrow">TRADE JOURNAL</p><h2>تاریخچه معاملات</h2></div><span class="count-tag">ذخیره روی همین دستگاه</span></div><div id="history" class="empty">هنوز معامله‌ای ثبت نشده است.</div></article></section>
-<section class="panel" id="account"><div class="panel-heading"><div><p class="eyebrow">ACCOUNT & WALLET</p><h2>حساب و کیف پول</h2><p class="muted small">پروفایل این نسخه محلی و مخصوص همین مرورگر است.</p></div><span class="local-tag">ذخیره‌سازی محلی</span></div><div class="account-grid"><div class="account-card"><span class="account-symbol">◉</span><div><b id="accountName">معامله‌گر مهمان</b><small id="accountEmail">پروفایل محلی</small></div><button id="editProfileBtn" class="btn secondary">ویرایش پروفایل</button></div><div class="account-card"><span class="account-symbol">＄</span><div><b>واریز و برداشت آزمایشی</b><small>فقط تغییر موجودی مجازی؛ بدون تراکنش بانکی</small></div><div class="wallet-actions"><button id="depositBtn" class="btn secondary">واریز مجازی</button><button id="withdrawBtn" class="btn secondary">برداشت مجازی</button></div></div></div><div class="backup-actions"><div><b>پشتیبان‌گیری از داده‌های محلی</b><small>پروفایل، موجودی مجازی و سابقه معامله را به صورت فایل JSON ذخیره یا بازیابی کن.</small></div><div><button id="exportBackupBtn" class="btn secondary">خروجی پشتیبان</button><button id="importBackupBtn" class="btn secondary">بازیابی پشتیبان</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div></div><div class="real-money"><div><b>حساب واقعی و پرداخت آنلاین</b><p>اتصال به درگاه پرداخت، احراز هویت و برداشت واقعی به سرور امن و ارائه‌دهنده مالی مجاز نیاز دارد. این بخش فعلاً غیرفعال است.</p></div><button class="btn disabled" disabled>به‌زودی · غیرفعال</button></div></section>
-<footer class="footer"><span>MarketPilot Lab · نسخه ۰.۲</span><span>اطلاعات آموزشی است؛ تصمیم مالی با مسئولیت کاربر</span></footer></main>
-<dialog id="tradeDialog" class="modal"><form method="dialog"><div class="modal-head"><div><p class="eyebrow">PAPER TRADE</p><h3 id="dialogTitle">معامله آزمایشی</h3></div><button class="close" value="cancel">×</button></div><label>قیمت اجرا (USDT)<input id="tradePrice" type="number" step="any" min="0" required></label><label>مقدار دارایی<input id="tradeAmount" type="number" step="any" min="0" required></label><p id="tradeEstimate" class="helper">ارزش سفارش: —</p><div class="modal-actions"><button type="button" id="confirmTrade" class="btn primary">ثبت معامله</button><button value="cancel" class="btn secondary">انصراف</button></div></form></dialog>
-<dialog id="profileDialog" class="modal"><form method="dialog"><div class="modal-head"><div><p class="eyebrow">LOCAL PROFILE</p><h3>پروفایل تمرینی</h3></div><button class="close" value="cancel">×</button></div><label>نام نمایشی<input id="profileName" maxlength="32" placeholder="نام شما"></label><label>ایمیل (اختیاری)<input id="profileEmail" type="email" maxlength="100" placeholder="name@example.com"></label><p class="helper">این پروفایل فقط روی همین مرورگر ذخیره می‌شود و حساب احراز هویت‌شده نیست.</p><div class="modal-actions"><button id="saveProfile" type="button" class="btn primary">ذخیره پروفایل</button></div></form></dialog>
-<dialog id="capitalDialog" class="modal"><form method="dialog"><div class="modal-head"><div><p class="eyebrow">PRACTICE SETTINGS</p><h3>سرمایه اولیه تمرین</h3></div><button class="close" value="cancel">×</button></div><label>موجودی آغازین (USDT)<input id="capitalAmount" type="number" min="100" max="100000000" step="100" value="10000" required></label><p class="helper">تغییر سرمایه اولیه، معاملات و موقعیت‌های فعلی را پاک می‌کند تا محاسبه سود و زیان از نو و درست انجام شود.</p><div class="modal-actions"><button id="confirmCapital" type="button" class="btn primary">تنظیم و شروع مجدد</button></div></form></dialog><dialog id="cashDialog" class="modal"><form method="dialog"><div class="modal-head"><div><p class="eyebrow">VIRTUAL WALLET</p><h3 id="cashTitle">واریز مجازی</h3></div><button class="close" value="cancel">×</button></div><label>مبلغ (USDT)<input id="cashAmount" type="number" min="0.01" step="any" required></label><p class="helper">این عملیات فقط موجودی تمرینی را تغییر می‌دهد و هیچ پول واقعی جابه‌جا نمی‌شود.</p><div class="modal-actions"><button id="confirmCash" type="button" class="btn primary">تأیید</button></div></form></dialog><div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script><script src="/static/app.js"></script></body></html>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="MarketPilot، صفحه اصلی">
+      <span class="brand-mark">M</span>
+      <span class="brand-copy"><b>MarketPilot</b><small>آزمایشگاه یادگیری رمزارز</small></span>
+    </a>
+    <nav class="main-nav" aria-label="بخش‌های برنامه">
+      <a href="#overview">خانه</a>
+      <a href="#markets">بررسی بازار</a>
+      <a href="#backtest">آزمایش استراتژی</a>
+      <a href="#portfolio">حساب تمرینی</a>
+    </nav>
+    <div class="top-actions">
+      <span class="mode-pill"><span class="mode-dot"></span> فقط تمرینی</span>
+      <button id="accountBtn" class="avatar" type="button" aria-label="ویرایش پروفایل">م</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" id="overview">
+      <div class="hero-copy">
+        <p class="eyebrow">MARKETPILOT LAB · محیط آموزشی</p>
+        <p class="welcome-greeting">سلام، <span id="welcomeName">معامله‌گر</span></p>
+        <h1>بازار را بررسی کن؛<br><span>با خیال راحت تمرین کن.</span></h1>
+        <p class="hero-description">اینجا یک محیط آموزشی برای شناخت بازار رمزارز است. قیمت‌ها را ببین، معنی شاخص‌ها را یاد بگیر و با موجودی مجازی خرید و فروش را شبیه‌سازی کن.</p>
+        <div class="hero-note"><img src="/static/icons/shield-check.svg" alt=""><span>هیچ پول واقعی جابه‌جا نمی‌شود و برنامه سفارش واقعی به صرافی نمی‌فرستد.</span></div>
+        <div class="hero-buttons">
+          <a class="btn primary" href="#markets">شروع بررسی بازار</a>
+          <a class="btn secondary" href="#guide">اول راهنما را ببین</a>
+        </div>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="visual-orbit orbit-one"></div>
+        <div class="visual-orbit orbit-two"></div>
+        <div class="visual-core"><span class="visual-mark">M</span><span class="visual-caption">LEARN · TEST · REVIEW</span></div>
+        <div class="visual-chip chip-top">داده‌های بازار</div>
+        <div class="visual-chip chip-bottom">سرمایه مجازی</div>
+      </div>
+    </section>
+
+    <section class="update-card panel" id="updateCard" hidden aria-labelledby="updateTitle">
+      <div class="update-icon"><img src="/static/icons/refresh-cw.svg" alt=""></div>
+      <div class="update-copy">
+        <p class="eyebrow">APP UPDATE</p>
+        <h2 id="updateTitle">به‌روزرسانی برنامه</h2>
+        <p id="updateStatus" class="muted">وضعیت نسخه هنوز بررسی نشده است.</p>
+        <p id="updateNotes" class="update-notes" hidden></p>
+        <small class="muted">نسخه نصب‌شده: <b id="currentVersion">—</b></small>
+      </div>
+      <div class="update-actions">
+        <button id="updateBtn" class="btn secondary" type="button">بررسی نسخه جدید</button>
+        <button id="installUpdateBtn" class="btn primary" type="button" hidden>دریافت و نصب نسخه جدید</button>
+      </div>
+    </section>
+
+    <section class="guide-section panel" id="guide" aria-labelledby="guideTitle">
+      <div class="section-heading">
+        <div><p class="eyebrow">GETTING STARTED</p><h2 id="guideTitle">از کجا شروع کنم؟</h2></div>
+        <span class="section-tag">۳ قدم ساده</span>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-step">
+          <span class="guide-number">۱</span>
+          <div class="guide-icon"><img src="/static/icons/scan-search.svg" alt=""></div>
+          <h3>بازار را بررسی کن</h3>
+          <p>قیمت و تغییرات روزانه چند رمزارز را در یک صفحه ببین.</p>
+          <a href="#markets">رفتن به بررسی بازار ←</a>
+        </article>
+        <article class="guide-step">
+          <span class="guide-number">۲</span>
+          <div class="guide-icon"><img src="/static/icons/chart-line.svg" alt=""></div>
+          <h3>نتیجه تحلیل را بفهم</h3>
+          <p>شاخص‌ها سرنخ‌هایی درباره روند هستند؛ هیچ‌کدام آینده را قطعی پیش‌بینی نمی‌کنند.</p>
+          <a href="#indicatorHelp">آشنایی با شاخص‌ها ←</a>
+        </article>
+        <article class="guide-step">
+          <span class="guide-number">۳</span>
+          <div class="guide-icon"><img src="/static/icons/wallet.svg" alt=""></div>
+          <h3>در محیط مجازی تمرین کن</h3>
+          <p>با موجودی آزمایشی، نتیجه تصمیم‌هایت را بدون استفاده از پول واقعی ببین.</p>
+          <a href="#portfolio">دیدن حساب تمرینی ←</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="stats-grid" aria-label="خلاصه حساب تمرینی">
+      <article class="stat"><span>ارزش حساب مجازی</span><strong id="equity">$10,000</strong><small>موجودی آزاد به‌علاوه ارزش دارایی‌ها</small></article>
+      <article class="stat"><span>موجودی مجازی آزاد</span><strong id="cash">$10,000</strong><small>برای تمرین‌های بعدی</small></article>
+      <article class="stat"><span>سود و زیان تمرینی</span><strong id="totalPnl">$0</strong><small id="pnlPercent">۰٪ بازده</small></article>
+      <article class="stat"><span>موقعیت‌های باز</span><strong id="openPositions">۰</strong><small>دارایی‌هایی که در تمرین نگه داشته‌ای</small></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">MARKET SNAPSHOT</p><h2>نمای سریع بازار</h2><p class="muted small">نمونه‌ای از قیمت بیت‌کوین و نمودار آن</p></div>
+          <span class="live-label">داده عمومی</span>
+        </div>
+        <div class="market-summary">
+          <div><small>قیمت BTC</small><strong id="btcPrice">—</strong></div>
+          <div><small>تغییر ۲۴ ساعت</small><strong id="btcChange">—</strong></div>
+          <div><small>جمع‌بندی شاخص‌ها</small><strong id="btcSignal">—</strong></div>
+        </div>
+        <div id="priceChart" class="chart-area"><div class="chart-placeholder">برای دریافت نمودار، دکمه «اسکن بازار» را بزن.</div></div>
+        <div class="chart-foot"><span>نمودار کندل BTC/USDT</span><span id="chartTimeframe">۱ ساعته</span></div>
+      </article>
+
+      <article class="panel practice-panel">
+        <div class="panel-heading"><div><p class="eyebrow">PRACTICE ACCOUNT</p><h2>حساب تمرینی</h2></div><span class="practice-badge">مجازی</span></div>
+        <div class="practice-balance"><small>موجودی آزاد برای تمرین</small><strong id="practiceBalance">$10,000</strong><p>سرمایه آغازین: ۱۰٬۰۰۰ تتر مجازی</p></div>
+        <div class="practice-row"><span>تعداد معاملات</span><b id="tradeCount">۰</b></div>
+        <div class="practice-row"><span>معاملات بسته‌شده با سود</span><b id="winCount">۰</b></div>
+        <div class="practice-row"><span>درصد معاملات سودده</span><b id="winRate">—</b></div>
+        <div class="practice-actions">
+          <button id="capitalBtn" class="btn secondary" type="button">تنظیم سرمایه مجازی</button>
+          <button id="resetBtn" class="btn secondary" type="button">شروع دوباره</button>
+        </div>
+      </article>
+    </section>
+
+    <section class="panel" id="markets" aria-labelledby="marketsTitle">
+      <div class="panel-heading section-heading">
+        <div><p class="eyebrow">MARKET SCANNER</p><h2 id="marketsTitle">بررسی رمزارزها</h2><p class="muted small">قیمت‌ها از داده عمومی بازار دریافت می‌شوند؛ سیگنال‌ها صرفاً آموزشی هستند.</p></div>
+        <div class="scanner-tools">
+          <label class="select-label" for="timeframe">بازه زمانی<select id="timeframe"><option value="1h">۱ ساعته</option><option value="4h">۴ ساعته</option><option value="1d">روزانه</option></select></label>
+          <button id="scanBtn" class="btn primary" type="button">اسکن بازار</button>
+          <span id="scanStatus" class="status" role="status">آماده بررسی</span>
+        </div>
+      </div>
+      <div class="definitions" id="indicatorHelp">
+        <div><b>RSI</b><span>نشان می‌دهد حرکت قیمت در بازه اخیر چقدر سریع بوده است.</span></div>
+        <div><b>EMA</b><span>میانگین متحرکی است که به قیمت‌های جدیدتر وزن بیشتری می‌دهد.</span></div>
+        <div><b>MACD</b><span>برای بررسی جهت و شتاب روند از میانگین‌های متحرک کمک می‌گیرد.</span></div>
+      </div>
+      <div class="table-toolbar"><label class="search-field"><span>جست‌وجو در فهرست</span><input id="symbolFilter" type="search" placeholder="مثلاً BTC یا ETH"></label><small>امتیاز و وضعیت، خروجی قوانین ساده تحلیلی هستند؛ توصیه خرید یا فروش نیستند.</small></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>رمزارز</th><th>قیمت</th><th>تغییر روزانه</th><th>RSI</th><th>امتیاز</th><th>وضعیت</th><th>تمرین</th></tr></thead>
+          <tbody id="marketRows"><tr><td colspan="7" class="empty">برای دریافت داده، روی «اسکن بازار» بزن.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel backtest-panel" id="backtest" aria-labelledby="backtestTitle">
+      <div class="panel-heading">
+        <div><p class="eyebrow">STRATEGY LAB</p><h2 id="backtestTitle">آزمایش یک روش روی داده‌های گذشته</h2><p class="muted small">بک‌تست شبیه‌سازی می‌کند که یک روش ساده در گذشته چه نتیجه‌ای می‌داد؛ نتیجه آن پیش‌بینی آینده نیست.</p></div>
+        <div class="scanner-tools">
+          <label class="select-label" for="backtestSymbol">انتخاب رمزارز<select id="backtestSymbol" aria-label="نماد آزمایش گذشته‌نگر"><option>BTC/USDT</option><option>ETH/USDT</option><option>BNB/USDT</option><option>SOL/USDT</option><option>XRP/USDT</option><option>ADA/USDT</option><option>DOGE/USDT</option></select></label>
+          <button id="backtestBtn" class="btn primary" type="button">اجرای آزمایش</button>
+        </div>
+      </div>
+      <p id="backtestStatus" class="status">پس از انتخاب رمزارز، آزمایش را اجرا کن.</p>
+      <div id="backtestResults" class="backtest-results"><div class="chart-placeholder">نتیجه آزمایش اینجا نمایش داده می‌شود.</div></div>
+    </section>
+
+    <section class="lower-grid" id="portfolio">
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">MY POSITIONS</p><h2>دارایی‌های تمرینی من</h2><p class="muted small">چیزهایی که در حساب مجازی نگه داشته‌ای.</p></div><span id="positionCount" class="count-tag">۰ موقعیت</span></div>
+        <div id="positions" class="empty">هنوز موقعیت تمرینی نداری.</div>
+      </article>
+      <article class="panel">
+        <div class="panel-heading"><div><p class="eyebrow">PRACTICE HISTORY</p><h2>تاریخچه تمرین</h2><p class="muted small">خریدها، فروش‌ها و تغییرات موجودی مجازی.</p></div><span class="count-tag">ذخیره روی دستگاه</span></div>
+        <div id="history" class="empty">هنوز فعالیتی ثبت نشده است.</div>
+      </article>
+    </section>
+
+    <section class="panel account-panel" id="account">
+      <div class="panel-heading"><div><p class="eyebrow">SETTINGS & BACKUP</p><h2>پروفایل و نگهداری اطلاعات</h2><p class="muted small">اطلاعات تمرینی در حافظه همین برنامه و روی همین دستگاه نگهداری می‌شود.</p></div><span class="local-tag">ذخیره‌سازی محلی</span></div>
+      <div class="account-grid">
+        <div class="account-card"><span class="account-symbol">◉</span><div><b id="accountName">معامله‌گر مهمان</b><small id="accountEmail">پروفایل محلی</small></div><button id="editProfileBtn" class="btn secondary" type="button">ویرایش نام</button></div>
+        <div class="account-card"><span class="account-symbol">＄</span><div><b>تغییر موجودی آزمایشی</b><small>فقط عدد موجودی مجازی را تغییر می‌دهد.</small></div><div class="wallet-actions"><button id="depositBtn" class="btn secondary" type="button">افزایش مجازی</button><button id="withdrawBtn" class="btn secondary" type="button">کاهش مجازی</button></div></div>
+      </div>
+      <div class="backup-actions">
+        <div><b>پشتیبان‌گیری از داده‌ها</b><small>از پروفایل، موجودی مجازی و تاریخچه یک فایل پشتیبان بساز تا بتوانی بعداً آن را بازیابی کنی.</small></div>
+        <div><button id="exportBackupBtn" class="btn secondary" type="button">ساخت فایل پشتیبان</button><button id="importBackupBtn" class="btn secondary" type="button">بازیابی فایل</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div>
+      </div>
+      <div class="local-info"><img src="/static/icons/shield-check.svg" alt=""><p>این نسخه فقط برای یادگیری و شبیه‌سازی است. ورود به حساب صرافی، پرداخت، واریز یا برداشت واقعی و ثبت سفارش واقعی در آن وجود ندارد.</p></div>
+    </section>
+
+    <footer class="footer"><span>MarketPilot Lab · محیط آموزشی رمزارز</span><span>داده و شبیه‌سازی برای یادگیری است، نه پیش‌بینی یا توصیه مالی.</span></footer>
+  </main>
+
+  <nav class="mobile-nav" aria-label="میانبرهای برنامه">
+    <a href="#overview"><span>خانه</span></a>
+    <a href="#markets"><span>بازار</span></a>
+    <a href="#backtest"><span>آزمایش</span></a>
+    <a href="#portfolio"><span>حساب من</span></a>
+  </nav>
+
+  <dialog id="tradeDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">PAPER TRADE</p><h3 id="dialogTitle">معامله آزمایشی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p class="helper">این عملیات فقط در حساب مجازی ثبت می‌شود و هیچ سفارش واقعی ارسال نمی‌کند.</p>
+      <label>قیمت شبیه‌سازی (USDT)<input id="tradePrice" type="number" step="any" min="0" required></label>
+      <label>مقدار دارایی<input id="tradeAmount" type="number" step="any" min="0" required></label>
+      <p id="tradeEstimate" class="helper">ارزش سفارش: —</p>
+      <div class="modal-actions"><button type="button" id="confirmTrade" class="btn primary">ثبت تمرین</button><button value="cancel" class="btn secondary">انصراف</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="profileDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">LOCAL PROFILE</p><h3>پروفایل محلی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <label>نام نمایشی<input id="profileName" maxlength="32" placeholder="نام نمایشی"></label>
+      <label>ایمیل (اختیاری)<input id="profileEmail" type="email" maxlength="100" placeholder="name@example.com"></label>
+      <p class="helper">این فقط یک نام محلی برای شخصی‌سازی برنامه است و حساب احراز هویت‌شده نیست.</p>
+      <div class="modal-actions"><button id="saveProfile" type="button" class="btn primary">ذخیره</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="capitalDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">PRACTICE SETTINGS</p><h3>سرمایه مجازی آغازین</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <label>موجودی آغازین (USDT مجازی)<input id="capitalAmount" type="number" min="100" max="100000000" step="100" value="10000" required></label>
+      <p class="helper">با تغییر سرمایه آغازین، معاملات و موقعیت‌های تمرینی فعلی پاک می‌شوند.</p>
+      <div class="modal-actions"><button id="confirmCapital" type="button" class="btn primary">تنظیم موجودی</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cashDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">VIRTUAL BALANCE</p><h3 id="cashTitle">تغییر موجودی مجازی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <label>مبلغ (USDT مجازی)<input id="cashAmount" type="number" min="0.01" step="any" required></label>
+      <p class="helper">این تغییر فقط در محیط تمرینی انجام می‌شود و هیچ پول واقعی جابه‌جا نمی‌شود.</p>
+      <div class="modal-actions"><button id="confirmCash" type="button" class="btn primary">تأیید</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

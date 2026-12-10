@@ -1,78 +1,98 @@
 # MarketPilot Lab
 
-A Persian-first crypto research and paper-trading application. The current release is paper-trading only and never submits real orders.
+MarketPilot is a Persian-first learning environment for inspecting public crypto-market data, understanding simple technical indicators, and testing ideas with a **virtual portfolio only**. It does not connect to exchange accounts, submit real orders, or move real money.
 
-## Features
-- Multi-asset market scanning through CCXT public exchange data.
-- Explainable RSI, EMA and MACD indicators.
-- BTC/USDT candlestick chart using TradingView Lightweight Charts (Apache-2.0).
-- Local paper portfolio with average entry, position valuation, realized/unrealized P&L, and trade journal.
-- Local demo profile, virtual deposits/withdrawals, and JSON backup/restore.
-- Historical EMA(12/26) crossover backtest with next-candle execution, fee/slippage assumptions, win rate, profit factor, and drawdown metrics.
-- Responsive Persian RTL interface and an installable PWA shell.
+## What the app does
+
+- Scans public market data through CCXT in the web version and public Binance market-data endpoints in the native Android version.
+- Explains RSI, EMA and MACD readings and displays a BTC/USDT candlestick chart.
+- Provides a local paper portfolio with virtual balances, positions, P&L and a practice journal.
+- Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
+- Stores the local practice profile and portfolio in the app/browser storage. Use the JSON backup before clearing app data or moving to another device.
+- Packages the chart library locally in the Android app; the Android WebView does not need to fetch the chart script from a CDN at runtime.
+
+Signals and backtests are educational tools, not investment recommendations or predictions. The Android app is paper-only; no real exchange orders or payments are implemented.
 
 ## Run on Windows
-Install Python 3.11 or newer, then double-click `run_windows.bat`. The script creates a local virtual environment, installs dependencies, starts the app on `127.0.0.1:8000`, and opens the browser.
+
+Install Python 3.11 or newer, then double-click **run_windows.bat**.
 
 ## Run on macOS / Linux
-Install Python 3.11 or newer, then run:
 
-```bash
-chmod +x run_unix.sh
-./run_unix.sh
-```
+    chmod +x run_unix.sh
+    ./run_unix.sh
 
 Or start manually:
 
-```bash
-python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-```
+    python -m venv .venv
+    # Windows: .venv\Scripts\activate
+    # macOS/Linux: source .venv/bin/activate
+    pip install -r requirements.txt
+    uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-Open http://127.0.0.1:8000
+Open http://127.0.0.1:8000.
 
-## Local-first data
-The demo profile, virtual balance, positions, and journal are stored in browser localStorage on this device and browser. Use the JSON backup control before clearing browser data or switching browsers/devices. Private browsing may remove or isolate this demo data. This is not secure authentication, cloud backup, or account synchronization.
+## Android APK build
 
-Market prices and backtests require an internet connection to the public exchange API. Your local portfolio itself is not sent to the exchange or stored on a hosted server.
+The Android project is generated in CI using Capacitor. The workflow creates a debug preview if no permanent signing key is configured. A debug preview is **not** a distributable update channel and will not be published as a release.
 
-## Backtest assumptions
-The included educational strategy is a long-only EMA 12/26 crossover. A signal is calculated using a completed candle and is executed at the next candle's open, with configurable fee and slippage assumptions. Open positions are closed at the end of the historical sample. Historical simulation can still differ from actual execution and does not predict future results.
+### Set up the permanent signing key once
 
-## Real-money features
-Real account registration, identity verification, deposits, withdrawals, custody, and live exchange orders are deliberately unavailable. Production use requires a secure backend, real authentication, encrypted secret handling, an audited ledger, payment/exchange-provider integrations, compliance checks, and operational monitoring. Never store exchange secrets, payment credentials, or private keys in browser storage.
+A release APK must be signed with the same private key for every future update. Generate the key once on a trusted computer and keep the keystore and its passwords private. Do not commit the keystore or passwords to this repository.
+
+Example (run once; store the keystore in a safe location outside this repository):
+
+    keytool -genkeypair -v \
+      -keystore marketpilot-release.jks \
+      -alias marketpilot \
+      -keyalg RSA -keysize 4096 -validity 10000
+
+Create a Base64 copy of the keystore:
+
+- Linux: **base64 -w 0 marketpilot-release.jks**
+- macOS: **base64 < marketpilot-release.jks | tr -d newline**
+- Windows PowerShell: **[Convert]::ToBase64String([IO.File]::ReadAllBytes('marketpilot-release.jks'))**
+
+In GitHub, open **Settings → Secrets and variables → Actions** for this repository and add these four repository secrets:
+
+| Secret | Value |
+|---|---|
+| **ANDROID_KEYSTORE_BASE64** | Base64 contents of the .jks keystore |
+| **ANDROID_KEYSTORE_PASSWORD** | Keystore password |
+| **ANDROID_KEY_ALIAS** | marketpilot (or the alias chosen above) |
+| **ANDROID_KEY_PASSWORD** | Password for the key alias |
+
+Keep at least two secure backups of the keystore and its passwords. If the private signing key is lost, future APKs cannot be signed as the same app identity and installed as seamless updates. A key is not literally guaranteed to last forever; Android's signing and key-validity requirements still apply.
+
+After adding the secrets, run the **Build Android APK** workflow manually, or push a change that matches its Android build paths. A successful signed build publishes a GitHub Release containing **MarketPilot.apk** and **MarketPilot-update.json**. Later workflow runs use the same signing key and increasing Android version codes.
+
+### In-app updates
+
+On Android, the update panel checks the latest published release from inside MarketPilot. It downloads the APK over HTTPS, verifies its SHA-256 checksum against the release manifest, and opens Android's package installer.
+
+Android requires the user to approve installation. Depending on Android settings, the first update may also require allowing MarketPilot to install packages from this source. The app cannot silently install updates on a normal, non-rooted Android device.
+
+**One-time migration:** the older CI builds were debug-signed with a temporary key. If one of those builds is currently installed, Android will generally require uninstalling it once before installing the first stable, permanently signed release. Back up the local practice data first. After that migration, later releases signed by the same key can update the installed app without uninstalling it, preserving the app's local data.
+
+## Versioning
+
+The Android workflow assigns an increasing **versionCode** from its GitHub Actions run number and a readable **versionName**. Do not reset the workflow run-number history or manually lower the Android version code for a published release.
+
+## Data and privacy
+
+The virtual portfolio is local to this app installation. It is not a custodial wallet, exchange account, or cloud-synced profile. Clearing app storage or uninstalling the app may remove local practice data. Export a JSON backup before doing so.
 
 ## Tests
-Install development dependencies and run the test suite:
 
-```bash
-pip install -r requirements-dev.txt
-pytest -q
-```
+    pip install -r requirements-dev.txt
+    pytest -q
 
-GitHub Actions also runs the test suite, Python compilation, and JavaScript syntax checks on pushes and pull requests.
+GitHub Actions also runs the test suite, Python compilation and JavaScript syntax checks on pushes and pull requests.
 
-## Safety
-Signals and backtests are educational tools, not investment recommendations or guarantees. Validate strategies on independent data, include realistic execution costs, and never assume paper results predict live performance.
+## Open-source components
 
+- TradingView Lightweight Charts 4.2.2 — Apache License 2.0.
+- Lucide SVG icons — ISC License.
+- esbuild — MIT License (build-time dependency).
 
-## Android APK
-The Android wrapper uses Capacitor and runs the web interface locally inside the app. In the native build, public market prices and historical candles are requested directly from Binance's unauthenticated market-data-only REST API; virtual balances and trade history remain in the app's local browser storage.
-
-To build locally, install Node.js 24+, Android Studio, and Android SDK Platform 36, then run:
-
-```bash
-npm install
-npm run prepare:mobile
-npx cap add android
-npx cap sync android
-cd android
-./gradlew assembleDebug
-```
-
-A GitHub Actions workflow also builds a debug APK on relevant pushes or by manual workflow dispatch. The APK is published as a 30-day workflow artifact.
-
-The packaged Android app still does not provide real-money accounts or payments. It is an offline-capable local paper-trading client; market data and backtests require internet access.
+See THIRD_PARTY_NOTICES.md and the license copies packaged with the Android web assets.
