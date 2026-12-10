@@ -20,13 +20,22 @@
   </header>
 
   <main class="app-main">
+    <div class="mode-switch" role="group" aria-label="انتخاب حالت برنامه">
+      <button id="liveModeBtn" class="mode-option" type="button" data-mode-option="live" aria-pressed="true">
+        <span>بازار زنده</span><small>قیمت و تحلیل · فقط مشاهده</small>
+      </button>
+      <button id="paperModeBtn" class="mode-option" type="button" data-mode-option="paper" aria-pressed="false">
+        <span>آزمایشی</span><small>موجودی مجازی · معامله تمرینی</small>
+      </button>
+    </div>
     <section class="view active" id="view-home" data-page="home">
       <div class="view-heading">
         <div><p class="eyebrow">داشبورد</p><h1>سلام، <span id="welcomeName">معامله‌گر</span></h1></div>
-        <span class="mode-pill"><span></span> حساب آزمایشی</span>
+        <span class="mode-pill" data-paper-only hidden><span></span> حساب آزمایشی</span>
+         <span class="mode-pill live" data-live-only>بازار زنده · فقط مشاهده</span>
       </div>
 
-      <article class="balance-card">
+      <article class="balance-card" data-paper-only hidden>
         <div class="balance-heading"><span>ارزش کل حساب مجازی</span><span class="balance-icon">◈</span></div>
         <strong class="balance-total" id="equity">$10,000.00</strong>
         <div class="balance-divider"></div>
@@ -94,7 +103,7 @@
       </details>
     </section>
 
-    <section class="view" id="view-portfolio" data-page="portfolio">
+    <section class="view" id="view-portfolio" data-page="portfolio" data-paper-only hidden>
       <div class="view-heading">
         <div><p class="eyebrow">حساب تمرینی</p><h1>پرتفوی من</h1></div>
         <span class="mode-pill"><span></span> مجازی</span>
@@ -127,7 +136,7 @@
         <div class="profile-row"><div class="profile-avatar">م</div><div class="profile-copy"><b id="accountName">معامله‌گر مهمان</b><small id="accountEmail">پروفایل محلی</small></div><button id="editProfileBtn" class="btn secondary" type="button">ویرایش</button></div>
       </article>
 
-      <article class="panel settings-card">
+      <article class="panel settings-card" data-paper-only hidden>
         <div class="panel-topline"><div><p class="eyebrow">سرمایه تمرینی</p><h2>مدیریت موجودی مجازی</h2></div><span class="settings-icon">＄</span></div>
         <p class="muted small">برای تمرین، هر مقدار موجودی مجازی که می‌خواهی تنظیم کن؛ هیچ پول واقعی جابه‌جا نمی‌شود.</p>
         <div class="settings-actions">
@@ -159,9 +168,13 @@
         </div>
       </article>
 
-      <article class="notice-card">
+      <article class="notice-card" data-paper-only hidden>
         <span class="notice-icon">ⓘ</span>
         <div><b>حالت تمرینی فعال است</b><p>این نسخه فقط داده‌های عمومی بازار و سرمایه مجازی را به‌کار می‌برد. به حساب صرافی وصل نمی‌شود و سفارش یا پرداخت واقعی انجام نمی‌دهد.</p></div>
+      </article>
+      <article class="notice-card live-notice" data-live-only>
+        <span class="notice-icon">ⓘ</span>
+        <div><b>حالت بازار زنده</b><p>قیمت‌ها و تحلیل‌ها از داده عمومی بازار دریافت می‌شوند. در این حالت هیچ معامله، سفارش، واریز یا برداشت مالی انجام نمی‌شود.</p></div>
       </article>
       <p class="app-version-note">MarketPilot · تحلیل و شبیه‌سازی، بدون اجرای خودکار معامله</p>
     </section>
@@ -170,11 +183,11 @@
   <nav class="bottom-nav" aria-label="بخش‌های برنامه">
     <button type="button" class="nav-item active" data-tab="home"><span class="nav-icon">⌂</span><span>خانه</span></button>
     <button type="button" class="nav-item" data-tab="markets"><span class="nav-icon">⌁</span><span>تحلیل</span></button>
-    <button type="button" class="nav-item" data-tab="portfolio"><span class="nav-icon">◫</span><span>پرتفوی</span></button>
+    <button type="button" class="nav-item" data-tab="portfolio" data-paper-only hidden><span class="nav-icon">◫</span><span>پرتفوی</span></button>
     <button type="button" class="nav-item" data-tab="settings"><span class="nav-icon">⚙</span><span>تنظیمات</span></button>
   </nav>
 
-  <dialog id="tradeDialog" class="modal">
+  <dialog id="tradeDialog" class="modal" data-paper-only hidden>
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">معامله شبیه‌سازی‌شده</p><h3 id="dialogTitle">معامله آزمایشی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
       <p class="helper">ثبت فقط در حساب مجازی انجام می‌شود و هیچ سفارشی به صرافی ارسال نمی‌شود.</p>
@@ -195,7 +208,7 @@
     </form>
   </dialog>
 
-  <dialog id="capitalDialog" class="modal">
+  <dialog id="capitalDialog" class="modal" data-paper-only hidden>
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">حساب تمرینی</p><h3>سرمایه مجازی آغازین</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
       <label>موجودی آغازین (USDT مجازی)<input id="capitalAmount" type="number" min="100" max="100000000" step="100" value="10000" required></label>
@@ -204,7 +217,7 @@
     </form>
   </dialog>
 
-  <dialog id="cashDialog" class="modal">
+  <dialog id="cashDialog" class="modal" data-paper-only hidden>
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">موجودی مجازی</p><h3 id="cashTitle">تغییر موجودی مجازی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
       <label>مبلغ (USDT مجازی)<input id="cashAmount" type="number" min="0.01" step="any" required></label>
@@ -218,6 +231,7 @@
   <script src="/static/market-math.js"></script>
   <script src="/static/market-cache.js"></script>
   <script src="/static/market-security.js"></script>
+  <script src="/static/market-mode.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
