@@ -90,8 +90,8 @@ public class MainActivity extends BridgeActivity {{
 
     variables_path = ANDROID / "variables.gradle"
     variables_gradle = require_file(variables_path)
-    # Capacitor's current core 1.19.x metadata requires API 37; use the 1.17.x
-    # stable line so this app can compile against the installed stable API 36.
+    # Capacitor 8.5.3 supports API 24+ and targets API 36. Keep the
+    # generated project aligned with that stable Android toolchain.
     if "androidxCoreVersion" in variables_gradle:
         variables_gradle, core_count = re.subn(
             r"(?m)^(\s*androidxCoreVersion\s*=\s*)['\"][^'\"]+['\"](\s*)$",
@@ -101,11 +101,12 @@ public class MainActivity extends BridgeActivity {{
         )
         if core_count != 1:
             raise SystemExit("Could not pin androidxCoreVersion to the API-36-compatible 1.17.0 line.")
-    for setting in ("compileSdkVersion", "targetSdkVersion"):
-        pattern = re.compile(rf"(?m)^(\s*{setting}\s*=\s*)\d+(\s*)$")
-        variables_gradle, count = pattern.subn(rf"\g<1>36\g<2>", variables_gradle, count=1)
+    for setting, value in (("minSdkVersion", 24), ("compileSdkVersion", 36), ("targetSdkVersion", 36)):
+        pattern = re.compile(rf"(?m)^(\\s*{setting}\\s*=\\s*)\\d+(\\s*)$")
+        variables_gradle, count = pattern.subn(rf"\\g<1>{value}\\g<2>", variables_gradle, count=1)
         if count != 1:
-            raise SystemExit(f"Could not set stable Android SDK 36 for {setting}.")
+            raise SystemExit(f"Could not set Android {setting} to {value}.")
+    
     variables_path.write_text(variables_gradle, encoding="utf-8")
 
     gradle_path = APP / "build.gradle"
