@@ -248,3 +248,5 @@ jobs:
           files: |
             dist/MarketPilot.apk
             dist/MarketPilot-update.json
+
+# Rebuild after permanent signing secret correction.
