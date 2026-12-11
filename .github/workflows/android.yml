@@ -81,47 +81,86 @@ jobs:
         id: signing
         shell: bash
         env:
+          ANDROID_SIGNING_BUNDLE_BASE64: ${{ secrets.ANDROID_SIGNING_BUNDLE_BASE64 }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.MARKETPILOT_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.MARKETPILOT_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ env.MARKETPILOT_KEY_PASSWORD }}
         run: |
-          ALL_SET=true
-          ANY_SET=false
-          for value in "$ANDROID_KEYSTORE_BASE64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
-            if [[ -n "$value" ]]; then ANY_SET=true; else ALL_SET=false; fi
-          done
-
-          if [[ "$ALL_SET" == "true" ]]; then
-            echo "has_key=true" >> "$GITHUB_OUTPUT"
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/marketpilot-release.jks"
-            test -s "$RUNNER_TEMP/marketpilot-release.jks"
-            chmod 600 "$RUNNER_TEMP/marketpilot-release.jks"
-            keytool -list -keystore "$RUNNER_TEMP/marketpilot-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
-          elif [[ "$ANY_SET" == "true" ]]; then
-            echo "::error::Release signing is only partially configured. Set all four ANDROID_* signing secrets or leave all four empty."
-            exit 1
+          set -euo pipefail
+          if [[ -n "$ANDROID_SIGNING_BUNDLE_BASE64" ]]; then
+            BUNDLE="$RUNNER_TEMP/marketpilot-signing-bundle.zip"
+            mkdir -p "$RUNNER_TEMP/marketpilot-signing"
+            printf '%s' "$ANDROID_SIGNING_BUNDLE_BASE64" | base64 --decode > "$BUNDLE"
+            unzip -q "$BUNDLE" -d "$RUNNER_TEMP/marketpilot-signing"
+            CONFIG="$RUNNER_TEMP/marketpilot-signing/signing.json"
+            KEYSTORE="$RUNNER_TEMP/marketpilot-signing/marketpilot-release.jks"
+            test -s "$CONFIG" && test -s "$KEYSTORE"
+            python - "$CONFIG" "$KEYSTORE" "$GITHUB_ENV" "$GITHUB_OUTPUT" <<'PY'
+          import json, pathlib, sys
+          config = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          values = {
+              "MARKETPILOT_KEYSTORE_PATH": sys.argv[2],
+              "MARKETPILOT_KEYSTORE_PASSWORD": config["keystore_password"],
+              "MARKETPILOT_KEY_ALIAS": config["key_alias"],
+              "MARKETPILOT_KEY_PASSWORD": config["key_password"],
+          }
+          with open(sys.argv[3], "a") as env:
+              for key, value in values.items():
+                  if not value or "\n" in value or "\r" in value:
+                      raise SystemExit("Invalid signing bundle configuration.")
+                  env.write(f"{key}={value}\n")
+          with open(sys.argv[4], "a") as output:
+              output.write("has_key=true\n")
+          PY
+            chmod 600 "$KEYSTORE"
+            STORE_PASS="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["keystore_password"])' "$CONFIG")"
+            KEY_ALIAS="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["key_alias"])' "$CONFIG")"
+            keytool -list -keystore "$KEYSTORE" -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+            echo "Loaded and verified the bundled permanent signing identity."
           else
-            echo "has_key=false" >> "$GITHUB_OUTPUT"
-            echo "No permanent signing secrets are configured; this run will produce a debug preview only."
+            ALL_SET=true
+            ANY_SET=false
+            for value in "$ANDROID_KEYSTORE_BASE64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
+              if [[ -n "$value" ]]; then ANY_SET=true; else ALL_SET=false; fi
+            done
+            if [[ "$ALL_SET" == "true" ]]; then
+              echo "has_key=true" >> "$GITHUB_OUTPUT"
+              printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/marketpilot-release.jks"
+              test -s "$RUNNER_TEMP/marketpilot-release.jks"
+              chmod 600 "$RUNNER_TEMP/marketpilot-release.jks"
+              keytool -list -keystore "$RUNNER_TEMP/marketpilot-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+              {
+                echo "MARKETPILOT_KEYSTORE_PATH=$RUNNER_TEMP/marketpilot-release.jks"
+                echo "MARKETPILOT_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+                echo "MARKETPILOT_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+                echo "MARKETPILOT_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+              } >> "$GITHUB_ENV"
+            elif [[ "$ANY_SET" == "true" ]]; then
+              echo "::error::Legacy signing secrets are only partially configured. Set all four legacy secrets or use ANDROID_SIGNING_BUNDLE_BASE64."
+              exit 1
+            else
+              echo "has_key=false" >> "$GITHUB_OUTPUT"
+              echo "No permanent signing secret is configured; this run will produce a debug preview only."
+            fi
           fi
 
       - name: Configure native updater and release signing
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/marketpilot-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ env.MARKETPILOT_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.MARKETPILOT_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.MARKETPILOT_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ env.MARKETPILOT_KEY_PASSWORD }}
         run: python scripts/configure_android.py
 
       - name: Build signed release APK
         if: steps.signing.outputs.has_key == 'true'
         working-directory: android
         env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/marketpilot-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ env.MARKETPILOT_KEYSTORE_PATH }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ env.MARKETPILOT_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ env.MARKETPILOT_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ env.MARKETPILOT_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Build debug preview APK
