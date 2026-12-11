@@ -188,10 +188,9 @@ function runPilotOnce(){
  state.pilotRunOncePending=false;runPilotCycle(false);
 }
 function stopPaperPilot(){
- state.paperPilotRunning=false;state.pilotRunOncePending=false;state.pilotRunOncePending=false;
+ state.paperPilotRunning=false;state.pilotRunOncePending=false;
  logPilot({type:"decision",title:"مدیریت خودکار متوقف شد",text:"ربات دیگر معاملهٔ آزمایشی جدیدی انجام نمی‌دهد؛ موقعیت‌های باز در حساب مجازی باقی می‌مانند."});
  renderPilot();notify("مدیریت خودکار متوقف شد.");
-renderPilot();
 }
 
 function signalText(signal){
