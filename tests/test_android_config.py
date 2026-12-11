@@ -42,3 +42,34 @@ def test_patch_app_gradle_is_idempotent():
     assert once.count("versionName marketPilotVersionName") == 1
     assert once.count("marketPilotRelease {") == 1
     assert twice.count("marketPilotRelease {") == 1
+
+
+def test_disable_android_backup_is_safe_and_idempotent():
+    manifest = """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="MarketPilot">
+    </application>
+</manifest>"""
+    updated = configure_android.disable_android_backup(manifest)
+    assert 'android:allowBackup="false"' in updated
+    assert configure_android.disable_android_backup(updated) == updated
+
+
+def test_disable_android_backup_overrides_existing_true_setting():
+    manifest = '<manifest><application android:allowBackup="true" android:label="MarketPilot"></application></manifest>'
+    updated = configure_android.disable_android_backup(manifest)
+    assert 'android:allowBackup="false"' in updated
+    assert 'android:allowBackup="true"' not in updated
+
+
+def test_configure_android_backup_excludes_exchange_credentials():
+    manifest = '<manifest><application android:label="MarketPilot"></application></manifest>'
+    updated = configure_android.configure_android_backup(manifest)
+    assert 'android:allowBackup="false"' in updated
+    assert 'android:fullBackupContent="@xml/marketpilot_backup_legacy"' in updated
+    assert 'android:dataExtractionRules="@xml/marketpilot_data_extraction"' in updated
+    assert 'path="marketpilot.binance.secure.v1.xml"' in configure_android.legacy_backup_rules()
+    modern = configure_android.modern_backup_rules()
+    assert '<cloud-backup>' in modern
+    assert '<device-transfer>' in modern
+    assert modern.count('path="marketpilot.binance.secure.v1.xml"') == 2
+    assert configure_android.configure_android_backup(updated) == updated
