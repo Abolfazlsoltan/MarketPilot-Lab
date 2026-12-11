@@ -402,6 +402,9 @@ async function importBackup(file){
    data=envelope;
   }else throw new Error("ساختار فایل پشتیبان معتبر نیست.");
   const restored=validateBackup(data);
+  if(!restored.pilotSettings||typeof restored.pilotSettings!=="object")restored.pilotSettings={maxPositionPct:0.20,reservePct:0.15};
+  if(!Array.isArray(restored.pilotLog))restored.pilotLog=[];
+  if(!Number.isFinite(restored.pilotPeakEquity)||restored.pilotPeakEquity<=0)restored.pilotPeakEquity=restored.startingCash||INITIAL;
   if(!confirm("با بازیابی این فایل، اطلاعات تمرینی فعلی جایگزین می‌شوند. ادامه می‌دهید؟"))return;
   book=restored;save();renderProfile();renderPortfolio();notify("پشتیبان با موفقیت بازیابی شد.");
  }catch(e){notify(e.message==="رمز اشتباه است یا فایل آسیب دیده است."?e.message:(e.message||"خواندن فایل پشتیبان ناموفق بود."));}
