@@ -493,7 +493,7 @@ public class MarketPilotUpdaterPlugin extends Plugin {
         if (envelope == null || envelope.length() < 32 || envelope.length() > 4096) {
             throw new IllegalStateException("ابتدا حساب Binance را در تنظیمات متصل کن.");
         }
-        String[] parts = envelope.split("\\\\.", 3);
+        String[] parts = envelope.split("\\.", 3);
         if (parts.length != 3 || !"1".equals(parts[0])) {
             throw new IllegalStateException("اطلاعات رمزگذاری‌شده کلید معتبر نیست؛ دوباره متصل شو.");
         }

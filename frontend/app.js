@@ -549,6 +549,12 @@ $("refreshBinanceBtn").addEventListener("click",refreshBinanceAccount);
 $("disconnectBinanceBtn").addEventListener("click",disconnectBinanceAccount);
 $("saveBinanceCredentialsBtn").addEventListener("click",connectBinanceAccount);
 document.addEventListener("marketpilot-exchange-ready",initializeBinanceAccount);
+$("binanceConnectDialog").addEventListener("close",()=>{
+ $("binanceApiKey").value="";
+ $("binanceApiSecret").value="";
+ $("binanceConnectDialogStatus").textContent="";
+});
+
 
 $("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
 $("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
