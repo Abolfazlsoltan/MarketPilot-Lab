@@ -7,6 +7,7 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 - Scans public Binance market data in both the web app and the Android app. Another exchange can still be selected with EXCHANGE_ID for the web server.
 - Explains RSI(14), EMA(12/26) and MACD(12,26,9). Indicators use only closed candles. The chart still shows the forming candle. The score blends the 1h, 4h and 1d readings (25/35/40) and does not mix in the 24h price change. For transparency, ATR(14) and the ratio of the last closed candle's volume to the mean of the previous 20 are shown next to each symbol; these context metrics are displayed only and never change the score or the signal. If one timeframe fails to load for a symbol while the others succeed, the row is still returned and marked partial so the rest of the analysis stays visible instead of dropping the whole symbol.
 - Provides a local paper portfolio with virtual balances, positions, P&L and a practice journal.
+- Includes a phone-side paper-pilot manager that ranks eligible public-market signals, opens/closes virtual positions under position-size and cash-reserve limits, applies simulated fees/slippage, and records the reason for every decision.
 - Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
 - Stores the local practice profile and portfolio in the app/browser storage. Use the JSON backup before clearing app data or moving to another device.
 - Packages the chart library locally in the Android app; the Android WebView does not need to fetch the chart script from a CDN at runtime.
@@ -82,20 +83,15 @@ The Android workflow assigns an increasing **versionCode** from its GitHub Actio
 
 The virtual portfolio is local to this app installation. It is not a custodial wallet, exchange account, or cloud-synced profile. Clearing app storage or uninstalling the app may remove local practice data. Export a JSON backup before doing so.
 
-## Optional AI assistant
+## Local paper-pilot manager
 
-The web app includes an optional, text-only assistant that explains the server-fetched public market snapshot and the existing closed-candle RSI/EMA/MACD analysis. It can compare conditional educational scenarios, but it does not provide direct buy/sell instructions, execute paper actions, or connect to financial accounts.
+The Android app does not need a FastAPI server for portfolio simulation. The paper-pilot engine runs in the app on the device and reads only the public market snapshot already downloaded by the app. It can run one analysis on demand or repeat after the app's five-minute market refresh while the app remains open. It stops when the app is closed or the user switches back to read-only live mode.
 
-The AI adapter uses an OpenAI-compatible Chat Completions endpoint. Configure it only in the **FastAPI server environment**:
+The local engine is deterministic and inspectable; it is not a generative language model. It only opens or closes virtual spot positions when the 1h, 4h and 1d data are complete and current. Default controls limit each new position to 20% of account equity, reserve 15% as cash, cap the portfolio at three open positions, use a 10 USDT simulated minimum order, and include 0.1% simulated fees plus 0.05% slippage on each side. The user can set the initial virtual balance and adjust the position cap and cash reserve. A 15% drawdown from the observed equity peak pauses the automation.
 
-- `AI_PROVIDER=gemini` or `groq` (or `custom` for another compatible endpoint)
-- `AI_API_KEY` — server-side secret; never place it in frontend files, browser storage, the APK, or Git.
-- `AI_MODEL` — a model currently enabled for the selected provider/account.
-- `AI_BASE_URL` — optional for the built-in Gemini/Groq endpoints; required for `custom`.
+All balance, position and journal records stay in the app's local storage. No exchange account, wallet, API key, deposit, withdrawal or real order is used. Back up the local data before clearing Android app storage.
 
-The endpoint returns a disabled status until all required settings are present. The API limits the assistant to five requests per minute per client IP and sends only the selected symbol, timeframe, public market figures, computed indicator summary and the recent chat messages. The local virtual portfolio and profile are not included. The Android package currently has no remote FastAPI endpoint configured, so its assistant panel remains disabled until a trusted HTTPS backend is deployed and explicitly connected.
-
-Free-tier availability and model limits vary by provider and can change. Review the provider's data-use terms before enabling it: some free plans may use prompts to improve their services. Do not send personal information, credentials, or private account data to the model. The AI can make only a limited educational stance selection—continue observing, wait for more confirmation, or insufficient data—and must explain the evidence and conditions that would change that stance. It cannot issue or execute trading instructions. The AI answer is educational and may be incorrect; verify it against the displayed market data.
+The external text-assistant panel has been replaced by this local decision workflow. No external model API is called from the Android app. Third-party model APIs have provider-specific age, audience, billing and data-use terms; the current Google Gemini API terms, for example, require API users to be at least 18 and prohibit API clients directed to or likely to be accessed by under-18 users. Unpaid Gemini API content may also be used to improve Google's products and reviewed by people. For these reasons Gemini is not embedded in this app. See the [Gemini API Additional Terms](https://aistudio.google.com/docs/terms) and [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
 ## Tests
 
