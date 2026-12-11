@@ -389,7 +389,7 @@ function setBinanceStatus(message,tone="neutral"){
 }
 function updateBinanceConnectionUi(connected){
  const connect=$("connectBinanceBtn"),refresh=$("refreshBinanceBtn"),remove=$("disconnectBinanceBtn");
- if(connect)connect.hidden=connected;
+ if(connect){connect.hidden=false;connect.textContent=connected?"تعویض کلیدهای API":"اتصال حساب فقط‌خواندنی";}
  if(refresh)refresh.hidden=!connected;
  if(remove)remove.hidden=!connected;
  const badge=$("privateExchangeState");
@@ -437,6 +437,8 @@ async function refreshBinanceAccount(){
    :"موجودی دریافت شد؛ محدودیت IP برای این کلید فعال نیست · آخرین بررسی: "+updated,
    result.ipRestricted?"success":"warning");
  }catch(error){
+  const balances=$("binanceBalances");
+  if(balances){balances.replaceChildren();balances.hidden=true;}
   setBinanceStatus(String(error?.message||"دریافت موجودی ناموفق بود."),"error");
  }finally{
   if(button){button.disabled=false;button.textContent="به‌روزرسانی موجودی";}
