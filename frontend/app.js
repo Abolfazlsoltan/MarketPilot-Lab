@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const KEY="marketpilot.local.v2", INITIAL=10000, PAPER_FEE_RATE=0.001;
+const KEY="marketpilot.local.v2", INITIAL=10000, PAPER_FEE_RATE=0.001, BACKUP_STAMP_KEY="marketpilot.backup.last-export-request.v1";
 const MODE_KEY="marketpilot.mode.v1";
 function getModeStorage(){try{return window.localStorage;}catch(_){return null;}}
 let appMode=window.MarketMode?window.MarketMode.load(getModeStorage(),MODE_KEY):"live";
@@ -378,6 +378,17 @@ async function scan(silent=false){
   }
 }
 async function runBacktest(){const button=$("backtestBtn");button.disabled=true;$("backtestStatus").textContent="دریافت تاریخچه و شبیه‌سازی معاملات…";$("backtestResults").innerHTML='<div class="chart-placeholder">در حال محاسبه…</div>';try{const symbol=$("backtestSymbol").value,tf=$("timeframe").value;const d=await api("/api/backtest?symbol="+encodeURIComponent(symbol)+"&timeframe="+encodeURIComponent(tf));const m=d.metrics;const val=(v)=>v===null?"—":Number(v).toFixed(2);const edge=Number(m.total_return_pct)-Number(m.buy_hold_return_pct);$("backtestStatus").textContent=d.candles_used+" کندل بسته‌شده · کارمزد "+d.config.fee_pct+"٪ · لغزش "+d.config.slippage_pct+"٪"+(d.open_candle_excluded?" · کندل باز آخر حذف شد":"");const pnlClass=m.net_profit>=0?"positive":"negative";const cells=[["بازده کل",val(m.total_return_pct)+"٪"],["سود/زیان خالص",(m.net_profit>=0?"+":"")+money(m.net_profit)+" USDT"],["تعداد معاملات",fa(m.trade_count)],["نرخ برد",val(m.win_rate_pct)+"٪"],["حداکثر افت سرمایه",val(m.max_drawdown_pct)+"٪"],["Profit Factor",m.profit_factor===null?"—":val(m.profit_factor)],["کارمزد پرداختی",money(m.fees_paid)+" USDT"],["بازده خرید و نگهداری",val(m.buy_hold_return_pct)+"٪"],["اختلاف با خرید و نگهداری",(Number.isFinite(edge)?(edge>=0?"+":"")+edge.toFixed(2):"—")+" واحد"]];const trades=d.trades.length?'<div class="table-wrap backtest-trades"><table><thead><tr><th>ورود</th><th>خروج</th><th>قیمت ورود</th><th>قیمت خروج</th><th>سود/زیان</th></tr></thead><tbody>'+d.trades.slice(-12).reverse().map(t=>'<tr><td>'+new Date(t.entry_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+new Date(t.exit_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+money(t.entry_price)+'</td><td>'+money(t.exit_price)+'</td><td class="'+(t.pnl>=0?"positive":"negative")+'">'+(t.pnl>=0?"+":"")+money(t.pnl)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">در این بازه هیچ معامله‌ای بر اساس قوانین استراتژی ایجاد نشد.</div>';$("backtestResults").innerHTML='<div class="backtest-metrics">'+cells.map(([k,v])=>'<div class="backtest-metric"><small>'+k+'</small><b class="'+(k==="سود/زیان خالص"?pnlClass:"")+'">'+v+'</b></div>').join("")+'</div>'+trades;}catch(e){$("backtestStatus").textContent=e.message;$("backtestResults").innerHTML='<div class="empty negative">'+esc(e.message)+'</div>';}finally{button.disabled=false;}}
+function renderBackupStatus(){
+ const host=$("backupStatus");
+ if(!host)return;
+ let stamp="";
+ try{stamp=localStorage.getItem(BACKUP_STAMP_KEY)||"";}catch(_){}
+ if(!stamp){host.textContent="هنوز درخواستی برای ساخت فایل پشتیبان ثبت نشده است.";return;}
+ const date=new Date(stamp);
+ host.textContent=Number.isFinite(date.getTime())
+  ?"آخرین درخواست ساخت پشتیبان: "+date.toLocaleString("fa-IR")+" · ذخیره‌شدن فایل را در پوشه دانلود بررسی کن."
+  :"وضعیت آخرین درخواست پشتیبان مشخص نیست.";
+}
 async function exportBackup(){
  if(!window.MarketSecurity){notify("ماژول امنیت پشتیبان بارگذاری نشد.");return;}
  const password=prompt("برای رمزگذاری فایل پشتیبان، یک عبارت عبور طولانی وارد کن. این عبارت را در جای امن نگه دار؛ بازیابی بدون آن ممکن نیست.");
@@ -392,7 +403,9 @@ async function exportBackup(){
   const url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="marketpilot-encrypted-backup-"+new Date().toISOString().slice(0,10)+".json";
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  notify("پشتیبان رمزگذاری‌شده ساخته شد.");
+  try{localStorage.setItem(BACKUP_STAMP_KEY,new Date().toISOString());}catch(_){}
+  renderBackupStatus();
+  notify("درخواست ساخت فایل پشتیبان انجام شد؛ ذخیره‌شدن آن را در پوشه دانلود بررسی کن.");
  }catch(error){console.error(error);notify("ساخت پشتیبان رمزگذاری‌شده ناموفق بود.");}
 }
 function validateBackup(data){if(!data||data.app!=="MarketPilot Lab"||data.backup_version!==1||!data.data||data.data.version!==2)throw new Error("ساختار فایل پشتیبان معتبر نیست.");const d=data.data;if(!Number.isFinite(d.cash)||d.cash<0||!d.positions||!Array.isArray(d.history)||!Array.isArray(d.closedTrades))throw new Error("اطلاعات مالی داخل فایل معتبر نیست.");for(const [symbol,p] of Object.entries(d.positions)){if(!symbol||!p||!Number.isFinite(p.amount)||p.amount<=0||!Number.isFinite(p.avgPrice)||p.avgPrice<=0)throw new Error("اطلاعات یکی از موقعیت‌های باز نامعتبر است.");}if(!d.profile||typeof d.profile.name!=="string")throw new Error("پروفایل فایل معتبر نیست.");return d;}
@@ -421,6 +434,7 @@ function configureCapital(){if(!isPaperMode()){notify("تنظیم سرمایه �
 function confirmCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;}const amount=Number($("capitalAmount").value);if(!Number.isFinite(amount)||amount<100||amount>100000000){notify("موجودی اولیه باید بین ۱۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تتر باشد.");return;}if(!confirm("با تغییر سرمایه اولیه، همه معاملات و موقعیت‌های تمرینی فعلی پاک می‌شوند. ادامه می‌دهید؟"))return;const profile=book.profile;book=fresh();book.cash=amount;book.startingCash=amount;book.profile=profile;save();renderPortfolio();$("capitalDialog").close();notify("سرمایه تمرین تنظیم شد.");}
 function editProfile(){$("profileName").value=book.profile.name||"";$("profileEmail").value=book.profile.email||"";$("profileDialog").showModal();}
 $("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));
+$("connectionGuideBtn").addEventListener("click",()=> $("connectionGuideDialog").showModal());
 $("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
 $("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
 $("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
@@ -456,7 +470,7 @@ state.refreshTimer=setInterval(()=>{if(!document.hidden)scan(true);},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.lastScanAt&&Date.now()-state.lastScanAt>300000)scan(true);});
 if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 applyMode(appMode,false);
-renderProfile();renderPortfolio();renderPilot();
+renderProfile();renderPortfolio();renderPilot();renderBackupStatus();
 const cachedMarket=window.MarketCache?.load();
 if(cachedMarket){
   state.rows=cachedMarket.rows;

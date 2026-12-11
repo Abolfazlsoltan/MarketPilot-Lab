@@ -16,7 +16,7 @@ Signals and backtests are educational tools, not investment recommendations or p
 
 ## Run on Windows
 
-Install Python 3.11 or newer, then double-click **run_windows.bat**.
+Install Python 3.11 or newer, then double-click **run_windows.bat**. The launcher selects an installed Python 3 version, validates the virtual environment, checks port 8000, and waits for the application's health endpoint before opening the browser.
 
 ## Run on macOS / Linux
 
@@ -92,6 +92,14 @@ The local engine is deterministic and inspectable; it is not a generative langua
 All balance, position and journal records stay in the app's local storage. No exchange account, wallet, API key, deposit, withdrawal or real order is used. Back up the local data before clearing Android app storage.
 
 The external text-assistant panel has been replaced by this local decision workflow. No external model API is called from the Android app. Third-party model APIs have provider-specific age, audience, billing and data-use terms; the current Google Gemini API terms, for example, require API users to be at least 18 and prohibit API clients directed to or likely to be accessed by under-18 users. Unpaid Gemini API content may also be used to improve Google's products and reviewed by people. For these reasons Gemini is not embedded in this app. See the [Gemini API Additional Terms](https://aistudio.google.com/docs/terms) and [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+## Integration boundaries and security
+
+- The Android app reads public Binance market data directly over HTTPS and performs indicator calculations and paper-portfolio bookkeeping on the device. It does not need the FastAPI server for those functions.
+- `EXCHANGE_ID` changes the public market-data adapter used by the web server; it does not connect a private exchange account.
+- Private exchange balances and live orders are not implemented. Do not place API keys in the Android package, browser storage, source code, GitHub commits, or chat. Any future private connector must run server-side, start with read-only permissions, disable withdrawals, and use IP restrictions where supported.
+- Bank connections and payment processing are not implemented. Deposit and withdrawal controls are entries in the virtual ledger only.
+- The daily local portfolio is stored in browser or app storage. Export the encrypted backup regularly and keep its passphrase separately. The displayed backup timestamp records a request to create a file; verify that the file is actually present in Downloads.
 
 ## Tests
 
