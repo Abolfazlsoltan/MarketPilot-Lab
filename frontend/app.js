@@ -177,10 +177,10 @@ function runPilotCycle(silent=true){
  }finally{state.pilotCycleBusy=false;renderPilot();}
 }
 function applyPilotCapital(){
- const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value);
+ const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value),fx=Number($("pilotFxRate").value)||0;
  if(!Number.isFinite(amount)||amount<50||amount>10000000){notify("سرمایهٔ آغازین باید بین ۵۰ تا ۱۰٬۰۰۰٬۰۰۰ تتر مجازی باشد.");return;}
  if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}
- if(fx<0||(!Number.isFinite(fx))){notify("نرخ تبدیل معتبر نیست.");return;}
+ if(!Number.isFinite(fx)||fx<0||fx>1000000000){notify("نرخ تبدیل معتبر نیست.");return;}
  if(!confirm("با اعمال سرمایهٔ جدید، تمام موقعیت‌ها، معاملات و گزارش‌های فعلی حساب آزمایشی پاک می‌شوند. ادامه می‌دهی؟"))return;
  const profile=book.profile;state.paperPilotRunning=false;state.pilotRunOncePending=false;book=fresh();book.profile=profile;book.cash=amount;book.startingCash=amount;book.pilotPeakEquity=amount;book.pilotSettings={maxPositionPct,reservePct};book.fxRateToman=fx;save();renderProfile();renderPortfolio();renderPilot();notify("حساب آزمایشی تازه با سرمایهٔ مجازی تنظیم شد.");
 }
