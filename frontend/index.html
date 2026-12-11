@@ -227,9 +227,38 @@
         </div>
       </section>
 
+      <article class="panel settings-card connection-center" id="connectionCenter">
+        <div class="panel-topline"><div><p class="eyebrow">اتصال‌ها و امنیت</p><h2>وضعیت سرویس‌ها</h2></div><span class="settings-icon">⌁</span></div>
+        <div class="connection-list">
+          <div class="connection-row">
+            <span class="connection-symbol" aria-hidden="true">↗</span>
+            <div class="connection-copy"><b>داده عمومی بازار</b><small>Binance REST · قیمت و کندل عمومی · بدون کلید حساب</small></div>
+            <span class="connection-state neutral">عمومی</span>
+          </div>
+          <div class="connection-row">
+            <span class="connection-symbol" aria-hidden="true">◈</span>
+            <div class="connection-copy"><b>حساب خصوصی صرافی</b><small>اتصال موجودی و سفارش‌های حساب هنوز فعال نشده است.</small></div>
+            <span class="connection-state pending">متصل نیست</span>
+          </div>
+          <div class="connection-row">
+            <span class="connection-symbol" aria-hidden="true">▤</span>
+            <div class="connection-copy"><b>بانک و پرداخت</b><small>واریز و برداشت فعلاً فقط در دفتر مجازی ثبت می‌شود.</small></div>
+            <span class="connection-state pending">شبیه‌سازی</span>
+          </div>
+          <div class="connection-row">
+            <span class="connection-symbol" aria-hidden="true">▣</span>
+            <div class="connection-copy"><b>ذخیره حساب</b><small>پروفایل و پرتفوی روی همین دستگاه نگهداری می‌شوند.</small></div>
+            <span class="connection-state local">محلی</span>
+          </div>
+        </div>
+        <p class="muted small connection-note">کلید خصوصی صرافی را داخل برنامه، مرورگر، فایل APK یا گفت‌وگو وارد نکن. اتصال خصوصی آینده باید از سمت سرور امن و با دسترسی محدود انجام شود.</p>
+        <button id="connectionGuideBtn" class="btn secondary full-width" type="button">راهنمای اتصال امن و محدودیت‌ها</button>
+      </article>
+
       <article class="panel settings-card">
         <div class="panel-topline"><div><p class="eyebrow">پشتیبان اطلاعات</p><h2>ذخیره و بازیابی</h2></div><span class="settings-icon">⇧</span></div>
         <p class="muted small">فایل پشتیبان با AES-256-GCM و عبارت عبور شما رمزگذاری می‌شود. فایل فقط در اختیار شماست؛ عبارت عبور را گم نکنید.</p>
+        <p id="backupStatus" class="backup-status" role="status" aria-live="polite">هنوز درخواستی برای ساخت فایل پشتیبان ثبت نشده است.</p>
         <div class="settings-actions">
           <button id="exportBackupBtn" class="btn secondary" type="button">ساخت فایل پشتیبان</button>
           <button id="importBackupBtn" class="btn secondary" type="button">بازیابی فایل</button>
@@ -296,6 +325,27 @@
     </form>
   </dialog>
 
+  <dialog id="connectionGuideDialog" class="modal connection-guide">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">اتصال امن</p><h3>اتصال حساب صرافی و بانک</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p class="helper">در نسخه فعلی، MarketPilot فقط داده عمومی بازار را می‌خواند. اتصال موجودی خصوصی صرافی، ثبت سفارش واقعی و اتصال بانکی هنوز پیاده‌سازی نشده‌اند.</p>
+      <div class="guide-block">
+        <b>مسیر پیشنهادی برای صرافی</b>
+        <ol>
+          <li>اتصال خصوصی باید از یک سرور تحت کنترل خودت انجام شود؛ نه از داخل APK یا کد جاوااسکریپت گوشی.</li>
+          <li>برای شروع، فقط کلید API با مجوز مشاهده (Read-only) ساخته شود.</li>
+          <li>مجوز معامله و برداشت غیرفعال بماند و در صورت امکان دسترسی IP محدود شود.</li>
+          <li>کلیدها فقط در متغیرهای محیطی امن سرور نگهداری شوند؛ هرگز در مخزن GitHub یا LocalStorage قرار نگیرند.</li>
+        </ol>
+      </div>
+      <div class="guide-block">
+        <b>بانک و پرداخت</b>
+        <p>اتصال بانکی به ارائه‌دهنده پرداخت و مجوزهای مربوط نیاز دارد. تا آن زمان، شارژ و برداشت برنامه صرفاً تغییر موجودی مجازی است.</p>
+      </div>
+      <p class="helper">برای استفاده فعلی، هیچ کلید API یا اطلاعات بانکی لازم نیست. حالت آزمایشی مستقل از حساب واقعی کار می‌کند.</p>
+      <div class="modal-actions"><button value="cancel" class="btn primary">متوجه شدم</button></div>
+    </form>
+  </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
   <script src="/static/market-math.js"></script>
