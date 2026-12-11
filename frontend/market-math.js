@@ -74,6 +74,31 @@
     return 100 - (100 / (1 + avgGain / avgLoss));
   }
 
+  function atr(candles, period = 14) {
+    if (candles.length < period + 1) return null;
+    const trueRanges = [];
+    for (let i = 1; i < candles.length; i++) {
+      const high = candles[i][2];
+      const low = candles[i][3];
+      const prevClose = candles[i - 1][4];
+      trueRanges.push(Math.max(high - low, Math.abs(high - prevClose), Math.abs(low - prevClose)));
+    }
+    let value = trueRanges.slice(0, period).reduce((sum, v) => sum + v, 0) / period;
+    for (let i = period; i < trueRanges.length; i++) {
+      value = (value * (period - 1) + trueRanges[i]) / period;
+    }
+    return value;
+  }
+
+  function volumeRatio(candles, window = 20) {
+    if (candles.length < window + 1) return null;
+    const volumes = candles.map((row) => row[5]);
+    const baseline = volumes.slice(volumes.length - window - 1, volumes.length - 1);
+    const mean = baseline.reduce((sum, v) => sum + v, 0) / window;
+    if (!Number.isFinite(mean) || mean <= 0) return null;
+    return volumes[volumes.length - 1] / mean;
+  }
+
   function analyzeCandles(candles) {
     const cleaned = cleanCandles(candles);
     if (cleaned.length < 35) {
@@ -93,6 +118,8 @@
     const signalLine = ema(macdLine, 9);
     const hist = macdLine[macdLine.length - 1] - signalLine[signalLine.length - 1];
     const currentRsi = rsi(closes);
+    const currentAtr = atr(cleaned);
+    const currentVolumeRatio = volumeRatio(cleaned);
     let score = 0;
     const reasons = [];
     if (fast[fast.length - 1] > slow[slow.length - 1]) {
@@ -118,6 +145,11 @@
     } else if (currentRsi < 30) {
       reasons.push("RSI زیر 30؛ احتمال اشباع فروش، اما نیازمند تأیید");
     }
+    if (currentVolumeRatio != null && currentVolumeRatio >= 2) {
+      reasons.push("حجم کندل آخر حدود " + Number(currentVolumeRatio.toFixed(1)) + " برابر میانگین ۲۰ کندل قبل است");
+    } else if (currentVolumeRatio != null && currentVolumeRatio <= 0.5) {
+      reasons.push("حجم کندل آخر کم‌تر از نصف میانگین ۲۰ کندل قبل است");
+    }
     return {
       signal: score >= 2 ? "BUY" : score <= -2 ? "SELL" : "HOLD",
       score,
@@ -128,6 +160,9 @@
       macd_signal: Number(signalLine[signalLine.length - 1].toFixed(8)),
       macd_hist: Number(hist.toFixed(8)),
       close: Number(closes[closes.length - 1].toFixed(8)),
+      atr: currentAtr == null ? null : Number(currentAtr.toFixed(8)),
+      atr_pct: currentAtr == null ? null : Number((currentAtr / closes[closes.length - 1] * 100).toFixed(2)),
+      volume_ratio_20: currentVolumeRatio == null ? null : Number(currentVolumeRatio.toFixed(2)),
       reasons,
       enough: true,
       closed_candles: cleaned.length,
@@ -182,6 +217,8 @@
         ema_slow: item.ema_slow,
         macd_hist: item.macd_hist,
         close: item.close,
+        atr_pct: item.atr_pct,
+        volume_ratio_20: item.volume_ratio_20,
         closed_candles: item.closed_candles || 0,
         last_closed_time: item.last_closed_time,
         enough: Boolean(item.enough),
@@ -195,6 +232,8 @@
       ema_fast: primary.ema_fast,
       ema_slow: primary.ema_slow,
       macd_hist: primary.macd_hist,
+      atr_pct: primary.atr_pct,
+      volume_ratio_20: primary.volume_ratio_20,
       reasons: reasons.slice(0, 6),
       timeframe_scores: scores,
       timeframes: compact,
@@ -321,6 +360,8 @@
     splitClosed,
     ema,
     rsi,
+    atr,
+    volumeRatio,
     analyzeCandles,
     combineTimeframes,
     analyzeSymbol,
