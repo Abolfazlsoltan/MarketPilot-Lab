@@ -84,7 +84,9 @@ function logPilot(entry){
 function renderPilot(){
  if(!$("pilotEquity"))return;
  const m=metrics(),pnl=m.pnl,returnPct=book.startingCash?100*pnl/book.startingCash:0;
- const fees=book.history.reduce((sum,item)=>sum+Math.max(0,Number(item.fee)||0),0);\n const fx=Number(book.fxRateToman)||0;\n const toman=n=>fx>0?Math.round(Number(n||0)*fx).toLocaleString("fa-IR")+" تومان":"";
+ const fees=book.history.reduce((sum,item)=>sum+Math.max(0,Number(item.fee)||0),0);
+ const fx=Number(book.fxRateToman)||0;
+ const toman=n=>fx>0?Math.round(Number(n||0)*fx).toLocaleString("fa-IR")+" تومان":"";
  const positionCount=Object.keys(book.positions).length;
  $("pilotStatus").textContent=state.paperPilotRunning?"فعال":"متوقف";
  $("pilotStatus").classList.toggle("live",!state.paperPilotRunning);
@@ -99,7 +101,12 @@ function renderPilot(){
  $("pilotPositions").textContent=fa(positionCount)+" از ۳";
  $("pilotStart").disabled=state.paperPilotRunning;
  $("pilotStop").disabled=!state.paperPilotRunning;
- if(document.activeElement!==$("pilotCapital"))$("pilotCapital").value=String(book.startingCash||INITIAL);\n if(document.activeElement!==$("pilotFxRate"))$("pilotFxRate").value=fx>0?String(fx):"";\n $("pilotTomanPreview").textContent=fx>0?"معادل سرمایهٔ شروع: "+toman(book.startingCash):"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";\n $("pilotTomanEquity").textContent=fx>0?toman(m.equity):"";\n $("pilotTomanCash").textContent=fx>0?toman(book.cash):"";\n $("pilotTomanPnl").textContent=fx>0?toman(pnl):"";
+ if(document.activeElement!==$("pilotCapital"))$("pilotCapital").value=String(book.startingCash||INITIAL);
+ if(document.activeElement!==$("pilotFxRate"))$("pilotFxRate").value=fx>0?String(fx):"";
+ $("pilotTomanPreview").textContent=fx>0?"معادل سرمایهٔ شروع: "+toman(book.startingCash):"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";
+ $("pilotTomanEquity").textContent=fx>0?toman(m.equity):"";
+ $("pilotTomanCash").textContent=fx>0?toman(book.cash):"";
+ $("pilotTomanPnl").textContent=fx>0?toman(pnl):"";
  if(document.activeElement!==$("pilotMaxPosition"))$("pilotMaxPosition").value=String(book.pilotSettings.maxPositionPct||0.20);
  if(document.activeElement!==$("pilotReserve"))$("pilotReserve").value=String(book.pilotSettings.reservePct||0.15);
  const logs=Array.isArray(book.pilotLog)?[...book.pilotLog].reverse():[];
@@ -172,7 +179,8 @@ function runPilotCycle(silent=true){
 function applyPilotCapital(){
  const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value);
  if(!Number.isFinite(amount)||amount<50||amount>10000000){notify("سرمایهٔ آغازین باید بین ۵۰ تا ۱۰٬۰۰۰٬۰۰۰ تتر مجازی باشد.");return;}
- if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}\n if(fx<0||(!Number.isFinite(fx))){notify("نرخ تبدیل معتبر نیست.");return;}
+ if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}
+ if(fx<0||(!Number.isFinite(fx))){notify("نرخ تبدیل معتبر نیست.");return;}
  if(!confirm("با اعمال سرمایهٔ جدید، تمام موقعیت‌ها، معاملات و گزارش‌های فعلی حساب آزمایشی پاک می‌شوند. ادامه می‌دهی؟"))return;
  const profile=book.profile;state.paperPilotRunning=false;state.pilotRunOncePending=false;book=fresh();book.profile=profile;book.cash=amount;book.startingCash=amount;book.pilotPeakEquity=amount;book.pilotSettings={maxPositionPct,reservePct};book.fxRateToman=fx;save();renderProfile();renderPortfolio();renderPilot();notify("حساب آزمایشی تازه با سرمایهٔ مجازی تنظیم شد.");
 }
@@ -413,7 +421,9 @@ function configureCapital(){if(!isPaperMode()){notify("تنظیم سرمایه �
 function confirmCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;}const amount=Number($("capitalAmount").value);if(!Number.isFinite(amount)||amount<100||amount>100000000){notify("موجودی اولیه باید بین ۱۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تتر باشد.");return;}if(!confirm("با تغییر سرمایه اولیه، همه معاملات و موقعیت‌های تمرینی فعلی پاک می‌شوند. ادامه می‌دهید؟"))return;const profile=book.profile;book=fresh();book.cash=amount;book.startingCash=amount;book.profile=profile;save();renderPortfolio();$("capitalDialog").close();notify("سرمایه تمرین تنظیم شد.");}
 function editProfile(){$("profileName").value=book.profile.name||"";$("profileEmail").value=book.profile.email||"";$("profileDialog").showModal();}
 $("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));
-$("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);\n$("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});\n$("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
+$("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
+$("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
+$("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
 $("saveProfile").addEventListener("click",()=>{const name=$("profileName").value.trim();if(!name){notify("نام نمایشی را وارد کنید.");return;}book.profile={name,email:$("profileEmail").value.trim()};save();renderProfile();$("profileDialog").close();notify("پروفایل محلی ذخیره شد.");});
 $("depositBtn").addEventListener("click",()=>openCash("deposit"));$("withdrawBtn").addEventListener("click",()=>openCash("withdraw"));$("confirmCash").addEventListener("click",executeCash);
 $("capitalBtn").addEventListener("click",configureCapital);$("confirmCapital").addEventListener("click",confirmCapital);$("resetBtn").addEventListener("click",()=>{if(!isPaperMode()){notify("بازنشانی حساب فقط در حالت آزمایشی فعال است.");return;}if(!confirm("موجودی و تمام معاملات تمرینی پاک و حساب به ۱۰٬۰۰۰ تتر بازگردانی شود؟"))return;const profile=book.profile;book=fresh();book.profile=profile;save();renderPortfolio();renderPilot();notify("تمرین از ابتدا آغاز شد.");});
