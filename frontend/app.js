@@ -550,7 +550,7 @@ $("connectBinanceBtn").addEventListener("click",()=> $("binanceConnectDialog").s
 $("refreshBinanceBtn").addEventListener("click",refreshBinanceAccount);
 $("disconnectBinanceBtn").addEventListener("click",disconnectBinanceAccount);
 $("saveBinanceCredentialsBtn").addEventListener("click",connectBinanceAccount);
-document.addEventListener("marketpilot-exchange-ready",initializeBinanceAccount);
+window.addEventListener("marketpilot-exchange-ready",initializeBinanceAccount);
 $("binanceConnectDialog").addEventListener("close",()=>{
  $("binanceApiKey").value="";
  $("binanceApiSecret").value="";
