@@ -206,12 +206,12 @@
       </article>
 
       <article class="panel settings-card" data-paper-only hidden>
-        <div class="panel-topline"><div><p class="eyebrow">سرمایه تمرینی</p><h2>مدیریت موجودی مجازی</h2></div><span class="settings-icon">＄</span></div>
-        <p class="muted small">برای تمرین، هر مقدار موجودی مجازی که می‌خواهی تنظیم کن؛ هیچ پول واقعی جابه‌جا نمی‌شود.</p>
+        <div class="panel-topline"><div><p class="eyebrow">سرمایه تمرینی</p><h2>دفتر مالی حساب تمرینی</h2></div><span class="settings-icon">＄</span></div>
+        <p class="muted small">این دفتر فقط گردش فرضی حساب را ثبت می‌کند. به کارت بانکی، شبا، درگاه پرداخت یا بانک متصل نیست و هیچ انتقال واقعی انجام نمی‌دهد.</p>
         <div class="settings-actions">
           <button id="capitalBtn" class="btn primary" type="button">تنظیم سرمایه آغازین</button>
-          <button id="depositBtn" class="btn secondary" type="button">افزایش موجودی</button>
-          <button id="withdrawBtn" class="btn secondary" type="button">کاهش موجودی</button>
+          <button id="depositBtn" class="btn secondary" type="button">ثبت شارژ مجازی</button>
+          <button id="withdrawBtn" class="btn secondary" type="button">ثبت برداشت مجازی</button>
           <button id="resetBtn" class="btn danger-quiet" type="button">شروع دوباره حساب</button>
         </div>
       </article>
@@ -290,8 +290,8 @@
   <dialog id="cashDialog" class="modal" data-paper-only hidden>
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">موجودی مجازی</p><h3 id="cashTitle">تغییر موجودی مجازی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
-      <label>مبلغ (USDT مجازی)<input id="cashAmount" type="number" min="0.01" step="any" required></label>
-      <p class="helper">این تغییر فقط در محیط تمرینی انجام می‌شود.</p>
+      <label>مبلغ (تتر مجازی)<input id="cashAmount" type="number" min="0.01" step="any" required></label>
+      <p class="helper">این ثبت فقط یک تغییر عددی در دفتر مجازی است؛ پولی از بانک یا کارت کسر یا به آن واریز نمی‌شود.</p>
       <div class="modal-actions"><button id="confirmCash" type="button" class="btn primary">تأیید</button></div>
     </form>
   </dialog>
