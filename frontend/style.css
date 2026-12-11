@@ -581,3 +581,51 @@ select:focus-visible, textarea:focus-visible {
   .bottom-nav { padding-top:3px; }
   .nav-item { min-height:44px; }
 }
+
+
+/* Native Binance account panel: visually separate from the virtual portfolio. */
+.exchange-account-panel {
+  margin-top:14px; padding:13px;
+  border:1px solid #315c70; border-radius:14px;
+  background:linear-gradient(145deg,#132b40,#101e30);
+}
+.exchange-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:9px; }
+.exchange-panel-heading b,.exchange-panel-heading small { display:block; }
+.exchange-panel-heading b { font-size:12px; }
+.exchange-panel-heading small { margin-top:4px; color:var(--muted); font-size:9px; }
+.read-only-chip {
+  flex:0 0 auto; padding:6px 8px; border:1px solid #315c53;
+  border-radius:20px; color:#a6e8d2; background:#15342f;
+  font-size:8px; letter-spacing:.5px;
+}
+.exchange-status {
+  margin:12px 0; padding:9px 10px; border:1px solid #31566a;
+  border-radius:10px; color:#c6d9e7; background:#11263a;
+  font-size:9px; line-height:1.85;
+}
+.exchange-status[data-tone="success"] { border-color:#315c53; color:#a6e8d2; background:#15342f; }
+.exchange-status[data-tone="warning"] { border-color:#67583e; color:#e7cca0; background:#332d20; }
+.exchange-status[data-tone="error"] { border-color:#704452; color:#ffc0cc; background:#38212d; }
+.exchange-balance-list { display:grid; gap:7px; margin:11px 0; }
+.exchange-balance-row {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:10px; border:1px solid var(--line); border-radius:10px;
+  background:#0f1d2e; min-width:0;
+}
+.exchange-balance-asset { color:#bceee4; font-size:10px; }
+.exchange-balance-values { min-width:0; text-align:left; direction:ltr; }
+.exchange-balance-values strong,.exchange-balance-values small { display:block; overflow-wrap:anywhere; }
+.exchange-balance-values strong { font-size:11px; font-variant-numeric:tabular-nums; }
+.exchange-balance-values small { margin-top:4px; color:var(--muted); font-size:8px; }
+.exchange-account-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:11px 0; }
+.exchange-account-actions #connectBinanceBtn { grid-column:1/-1; }
+.exchange-account-actions button { min-height:44px; font-size:9px; }
+.binance-connect-dialog label { display:block; margin:13px 0; color:var(--muted); font-size:10px; }
+.binance-connect-dialog input { display:block; width:100%; min-height:46px; margin-top:7px; padding:10px 11px; border:1px solid #30475f; border-radius:11px; color:var(--text); background:#0d1928; direction:ltr; text-align:left; }
+.binance-connect-dialog input:focus { outline:1px solid var(--teal); border-color:var(--teal); }
+.binance-connect-dialog .modal-actions { display:grid; grid-template-columns:1fr; }
+@media(max-width:390px) {
+  .exchange-account-actions { grid-template-columns:1fr; }
+  .exchange-account-actions #connectBinanceBtn { grid-column:auto; }
+  .exchange-balance-row { gap:8px; }
+}

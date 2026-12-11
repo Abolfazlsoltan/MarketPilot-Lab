@@ -16,6 +16,9 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(book));}catch(e){not
 function notify(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>$("toast").classList.remove("show"),2600);}
 const NATIVE_DEFAULT_SYMBOLS=["BTC/USDT","ETH/USDT","BNB/USDT","SOL/USDT","XRP/USDT","ADA/USDT","DOGE/USDT","AVAX/USDT","LINK/USDT","DOT/USDT"];
 const IS_NATIVE_APP=Boolean(window.Capacitor?.isNativePlatform?.())||(location.protocol==="https:"&&location.hostname==="localhost");
+const IS_ANDROID_NATIVE_APP=Boolean(window.Capacitor?.isNativePlatform?.()&&window.Capacitor?.getPlatform?.()==="android");
+document.querySelectorAll("[data-android-only]").forEach(element=>{element.hidden=!IS_ANDROID_NATIVE_APP;});
+
 async function publicMarketRequest(path,params){const query=new URLSearchParams(params);for(const base of ["https://data-api.binance.vision/api/v3/","https://api.binance.com/api/v3/"]){for(let attempt=0;attempt<2;attempt++){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);try{const response=await fetch(base+path+"?"+query.toString(),{signal:controller.signal});let body=null;try{body=await response.json();}catch{body=null;}if(response.status===400)throw Object.assign(new Error("این نماد در بازار پیدا نشد"),{permanent:true});if(response.status===429||response.status>=500)throw new Error("محدودیت یا اختلال موقت بازار");if(!response.ok||body==null)throw new Error("داده عمومی بازار در دسترس نیست.");return body;}catch(error){if(error&&error.permanent)throw error;}finally{clearTimeout(timer);}if(attempt===0)await new Promise(resolve=>setTimeout(resolve,450));}}throw new Error("اتصال به سرویس عمومی بازار برقرار نشد.");}
 async function fetchNativeCandles(symbol,timeframe,limit){if(!window.MarketMath)throw new Error("موتور تحلیل بارگذاری نشد.");const pair=symbol.replace("/","").toUpperCase();const rows=await publicMarketRequest("klines",{symbol:pair,interval:timeframe,limit:String(limit)});if(!Array.isArray(rows))throw new Error("داده کندل نامعتبر است.");const candles=MarketMath.cleanCandles(rows.map(c=>[Number(c[0]),Number(c[1]),Number(c[2]),Number(c[3]),Number(c[4]),Number(c[5])]));if(candles.length<10)throw new Error("داده کندل نامعتبر است.");return candles;}
 function friendlyError(error){const message=String(error&&error.message||"");return /[\u0600-\u06FF]/.test(message)&&message.length<180?message:"داده این نماد موقتاً دریافت نشد";}
@@ -378,6 +381,112 @@ async function scan(silent=false){
   }
 }
 async function runBacktest(){const button=$("backtestBtn");button.disabled=true;$("backtestStatus").textContent="دریافت تاریخچه و شبیه‌سازی معاملات…";$("backtestResults").innerHTML='<div class="chart-placeholder">در حال محاسبه…</div>';try{const symbol=$("backtestSymbol").value,tf=$("timeframe").value;const d=await api("/api/backtest?symbol="+encodeURIComponent(symbol)+"&timeframe="+encodeURIComponent(tf));const m=d.metrics;const val=(v)=>v===null?"—":Number(v).toFixed(2);const edge=Number(m.total_return_pct)-Number(m.buy_hold_return_pct);$("backtestStatus").textContent=d.candles_used+" کندل بسته‌شده · کارمزد "+d.config.fee_pct+"٪ · لغزش "+d.config.slippage_pct+"٪"+(d.open_candle_excluded?" · کندل باز آخر حذف شد":"");const pnlClass=m.net_profit>=0?"positive":"negative";const cells=[["بازده کل",val(m.total_return_pct)+"٪"],["سود/زیان خالص",(m.net_profit>=0?"+":"")+money(m.net_profit)+" USDT"],["تعداد معاملات",fa(m.trade_count)],["نرخ برد",val(m.win_rate_pct)+"٪"],["حداکثر افت سرمایه",val(m.max_drawdown_pct)+"٪"],["Profit Factor",m.profit_factor===null?"—":val(m.profit_factor)],["کارمزد پرداختی",money(m.fees_paid)+" USDT"],["بازده خرید و نگهداری",val(m.buy_hold_return_pct)+"٪"],["اختلاف با خرید و نگهداری",(Number.isFinite(edge)?(edge>=0?"+":"")+edge.toFixed(2):"—")+" واحد"]];const trades=d.trades.length?'<div class="table-wrap backtest-trades"><table><thead><tr><th>ورود</th><th>خروج</th><th>قیمت ورود</th><th>قیمت خروج</th><th>سود/زیان</th></tr></thead><tbody>'+d.trades.slice(-12).reverse().map(t=>'<tr><td>'+new Date(t.entry_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+new Date(t.exit_time*1000).toLocaleDateString("fa-IR")+'</td><td>'+money(t.entry_price)+'</td><td>'+money(t.exit_price)+'</td><td class="'+(t.pnl>=0?"positive":"negative")+'">'+(t.pnl>=0?"+":"")+money(t.pnl)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">در این بازه هیچ معامله‌ای بر اساس قوانین استراتژی ایجاد نشد.</div>';$("backtestResults").innerHTML='<div class="backtest-metrics">'+cells.map(([k,v])=>'<div class="backtest-metric"><small>'+k+'</small><b class="'+(k==="سود/زیان خالص"?pnlClass:"")+'">'+v+'</b></div>').join("")+'</div>'+trades;}catch(e){$("backtestStatus").textContent=e.message;$("backtestResults").innerHTML='<div class="empty negative">'+esc(e.message)+'</div>';}finally{button.disabled=false;}}
+function setBinanceStatus(message,tone="neutral"){
+ const host=$("binanceStatus");
+ if(host){host.textContent=message;host.dataset.tone=tone;}
+ const dialogStatus=$("binanceConnectDialogStatus");
+ if(dialogStatus&&$("binanceConnectDialog")?.open){dialogStatus.textContent=message;dialogStatus.dataset.tone=tone;}
+}
+function updateBinanceConnectionUi(connected){
+ const connect=$("connectBinanceBtn"),refresh=$("refreshBinanceBtn"),remove=$("disconnectBinanceBtn");
+ if(connect)connect.hidden=connected;
+ if(refresh)refresh.hidden=!connected;
+ if(remove)remove.hidden=!connected;
+ const badge=$("privateExchangeState");
+ if(badge){badge.textContent=connected?"کلید ذخیره شده":"متصل نیست";badge.classList.toggle("local",connected);badge.classList.toggle("pending",!connected);}
+ const description=$("privateExchangeDescription");
+ if(description)description.textContent=connected?"کلید روی این دستگاه ذخیره شده؛ وضعیت مجوزها هنگام دریافت موجودی بررسی می‌شود.":"اتصال Binance فقط‌خواندنی در نسخه اندروید، اختیاری است.";
+}
+function formatAssetAmount(value){
+ const number=Number(value);
+ return Number.isFinite(number)?number.toLocaleString("en-US",{maximumFractionDigits:12}):String(value??"—");
+}
+function renderBinanceBalances(result){
+ const host=$("binanceBalances");
+ if(!host)return;
+ host.replaceChildren();
+ const rows=Array.isArray(result?.balances)?result.balances:[];
+ if(!rows.length){
+  const empty=document.createElement("p");empty.className="helper";empty.textContent="در کیف پول Spot دارایی با موجودی غیرصفر پیدا نشد.";host.appendChild(empty);
+ }else{
+  rows.forEach(item=>{
+   const row=document.createElement("div");row.className="exchange-balance-row";
+   const asset=document.createElement("b");asset.className="exchange-balance-asset";asset.textContent=String(item.asset||"—");
+   const total=document.createElement("strong");total.textContent=formatAssetAmount(item.total);
+   const detail=document.createElement("small");detail.textContent="آزاد: "+formatAssetAmount(item.free)+" · قفل‌شده: "+formatAssetAmount(item.locked);
+   const values=document.createElement("div");values.className="exchange-balance-values";values.append(total,detail);
+   row.append(asset,values);host.appendChild(row);
+  });
+ }
+ host.hidden=false;
+}
+async function refreshBinanceAccount(){
+ const exchange=window.MarketPilotExchange;
+ if(!IS_ANDROID_NATIVE_APP||!exchange){setBinanceStatus("اتصال حساب خصوصی فقط در نسخه APK اندروید پشتیبانی می‌شود.","warning");return;}
+ const button=$("refreshBinanceBtn");
+ if(button){button.disabled=true;button.textContent="در حال دریافت…";}
+ setBinanceStatus("در حال بررسی مجوزهای API و دریافت موجودی از Binance…");
+ try{
+  const result=await exchange.fetchBalance();
+  if(!result||result.readOnlyVerified!==true)throw new Error("فقط‌خواندنی بودن کلید تأیید نشد.");
+  renderBinanceBalances(result);
+  updateBinanceConnectionUi(true);
+  const updated=new Date(Number(result.updatedAt)||Date.now()).toLocaleString("fa-IR");
+  setBinanceStatus(result.ipRestricted
+   ?"موجودی با موفقیت دریافت شد · آخرین بررسی: "+updated
+   :"موجودی دریافت شد؛ محدودیت IP برای این کلید فعال نیست · آخرین بررسی: "+updated,
+   result.ipRestricted?"success":"warning");
+ }catch(error){
+  setBinanceStatus(String(error?.message||"دریافت موجودی ناموفق بود."),"error");
+ }finally{
+  if(button){button.disabled=false;button.textContent="به‌روزرسانی موجودی";}
+ }
+}
+async function initializeBinanceAccount(){
+ if(!IS_ANDROID_NATIVE_APP)return;
+ const exchange=window.MarketPilotExchange;
+ if(!exchange){setBinanceStatus("افزونه امن حساب در این نسخه بارگذاری نشد؛ برنامه را به‌روزرسانی کن.","error");return;}
+ try{
+  const status=await exchange.hasCredentials();
+  const connected=Boolean(status?.connected);
+  updateBinanceConnectionUi(connected);
+  if(connected)await refreshBinanceAccount();
+  else setBinanceStatus("برای مشاهده موجودی، یک کلید فقط‌خواندنی بساز و متصل کن.");
+ }catch(error){setBinanceStatus(String(error?.message||"وضعیت حساب خوانده نشد."),"error");}
+}
+async function connectBinanceAccount(){
+ const exchange=window.MarketPilotExchange;
+ const apiKey=$("binanceApiKey").value.trim();
+ const apiSecret=$("binanceApiSecret").value.trim();
+ if(!exchange){setBinanceStatus("اتصال حساب فقط در نسخه APK اندروید در دسترس است.","error");return;}
+ if(apiKey.length<16||apiSecret.length<16){$("binanceConnectDialogStatus").textContent="هر دو مقدار API Key و API Secret را کامل وارد کن.";return;}
+ const button=$("saveBinanceCredentialsBtn");button.disabled=true;button.textContent="در حال ذخیره امن…";
+ try{
+  await exchange.saveCredentials({apiKey,apiSecret});
+  $("binanceApiKey").value="";$("binanceApiSecret").value="";
+  $("binanceConnectDialog").close();
+  updateBinanceConnectionUi(true);
+  setBinanceStatus("کلیدها روی دستگاه رمزگذاری شدند؛ اکنون مجوزها بررسی می‌شوند.");
+  await refreshBinanceAccount();
+ }catch(error){
+  $("binanceApiKey").value="";$("binanceApiSecret").value="";
+  $("binanceConnectDialogStatus").textContent=String(error?.message||"ذخیره امن کلید انجام نشد.");
+  setBinanceStatus(String(error?.message||"ذخیره امن کلید انجام نشد."),"error");
+ }finally{button.disabled=false;button.textContent="ذخیره امن و بررسی اتصال";}
+}
+async function disconnectBinanceAccount(){
+ const exchange=window.MarketPilotExchange;
+ if(!exchange)return;
+ if(!confirm("کلید Binance و داده رمزگذاری‌شده آن از همین دستگاه حذف شود؟"))return;
+ const button=$("disconnectBinanceBtn");button.disabled=true;
+ try{
+  await exchange.clearCredentials();
+  updateBinanceConnectionUi(false);
+  $("binanceBalances").replaceChildren();$("binanceBalances").hidden=true;
+  setBinanceStatus("کلید Binance از این دستگاه حذف شد.","success");
+ }catch(error){setBinanceStatus(String(error?.message||"حذف کلید ناموفق بود."),"error");}
+ finally{button.disabled=false;}
+}
 function renderBackupStatus(){
  const host=$("backupStatus");
  if(!host)return;
@@ -435,6 +544,12 @@ function confirmCapital(){if(!isPaperMode()){notify("تنظیم سرمایه ف�
 function editProfile(){$("profileName").value=book.profile.name||"";$("profileEmail").value=book.profile.email||"";$("profileDialog").showModal();}
 $("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));
 $("connectionGuideBtn").addEventListener("click",()=> $("connectionGuideDialog").showModal());
+$("connectBinanceBtn").addEventListener("click",()=> $("binanceConnectDialog").showModal());
+$("refreshBinanceBtn").addEventListener("click",refreshBinanceAccount);
+$("disconnectBinanceBtn").addEventListener("click",disconnectBinanceAccount);
+$("saveBinanceCredentialsBtn").addEventListener("click",connectBinanceAccount);
+document.addEventListener("marketpilot-exchange-ready",initializeBinanceAccount);
+
 $("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
 $("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
 $("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
@@ -471,6 +586,8 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.las
 if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 applyMode(appMode,false);
 renderProfile();renderPortfolio();renderPilot();renderBackupStatus();
+if(IS_ANDROID_NATIVE_APP&&window.MarketPilotExchange)initializeBinanceAccount();
+
 const cachedMarket=window.MarketCache?.load();
 if(cachedMarket){
   state.rows=cachedMarket.rows;

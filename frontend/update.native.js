@@ -12,6 +12,17 @@ const isAndroidNative = () => {
 };
 
 if (isAndroidNative()) {
+  // Credentials are passed directly to the native plugin. JavaScript never stores them.
+  window.MarketPilotExchange = Object.freeze({
+    hasCredentials: () => NativeUpdater.hasBinanceCredentials(),
+    saveCredentials: (credentials) => NativeUpdater.saveBinanceCredentials(credentials),
+    fetchBalance: () => NativeUpdater.fetchBinanceBalance(),
+    clearCredentials: () => NativeUpdater.clearBinanceCredentials(),
+  });
+  window.dispatchEvent(new Event('marketpilot-exchange-ready'));
+}
+
+if (isAndroidNative()) {
   const card = byId('updateCard');
   const checkButton = byId('updateBtn');
   const installButton = byId('installUpdateBtn');

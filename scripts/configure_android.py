@@ -121,8 +121,31 @@ public class MainActivity extends BridgeActivity {{
         encoding="utf-8",
     )
 
+def disable_android_backup(manifest: str) -> str:
+    """Keep local account credentials and WebView data out of Android cloud backups."""
+    marker = "<application"
+    if marker not in manifest:
+        raise SystemExit("Could not locate the Android application manifest element.")
+    attribute = re.compile(r"""android:allowBackup\s*=\s*["'][^"']*["']""")
+    if attribute.search(manifest):
+        updated, count = attribute.subn('android:allowBackup="false"', manifest, count=1)
+        if count != 1:
+            raise SystemExit("Could not disable Android automatic app backups.")
+        return updated
+    updated, count = re.subn(
+        r"<application\b",
+        '<application android:allowBackup="false"',
+        manifest,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Could not safely disable Android automatic app backups.")
+    return updated
+
+
     manifest_path = APP / "src" / "main" / "AndroidManifest.xml"
     manifest = require_file(manifest_path)
+    manifest = disable_android_backup(manifest)
     for permission in (
         "android.permission.INTERNET",
         "android.permission.REQUEST_INSTALL_PACKAGES",

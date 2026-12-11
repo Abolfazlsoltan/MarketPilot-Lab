@@ -42,3 +42,20 @@ def test_patch_app_gradle_is_idempotent():
     assert once.count("versionName marketPilotVersionName") == 1
     assert once.count("marketPilotRelease {") == 1
     assert twice.count("marketPilotRelease {") == 1
+
+
+def test_disable_android_backup_is_safe_and_idempotent():
+    manifest = """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="MarketPilot">
+    </application>
+</manifest>"""
+    updated = configure_android.disable_android_backup(manifest)
+    assert 'android:allowBackup="false"' in updated
+    assert configure_android.disable_android_backup(updated) == updated
+
+
+def test_disable_android_backup_overrides_existing_true_setting():
+    manifest = '<manifest><application android:allowBackup="true" android:label="MarketPilot"></application></manifest>'
+    updated = configure_android.disable_android_backup(manifest)
+    assert 'android:allowBackup="false"' in updated
+    assert 'android:allowBackup="true"' not in updated

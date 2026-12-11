@@ -237,8 +237,8 @@
           </div>
           <div class="connection-row">
             <span class="connection-symbol" aria-hidden="true">◈</span>
-            <div class="connection-copy"><b>حساب خصوصی صرافی</b><small>اتصال موجودی و سفارش‌های حساب هنوز فعال نشده است.</small></div>
-            <span class="connection-state pending">متصل نیست</span>
+            <div class="connection-copy"><b>حساب خصوصی صرافی</b><small id="privateExchangeDescription">اتصال Binance فقط‌خواندنی در نسخه اندروید، اختیاری است.</small></div>
+            <span id="privateExchangeState" class="connection-state pending">متصل نیست</span>
           </div>
           <div class="connection-row">
             <span class="connection-symbol" aria-hidden="true">▤</span>
@@ -251,7 +251,22 @@
             <span class="connection-state local">محلی</span>
           </div>
         </div>
-        <p class="muted small connection-note">کلید خصوصی صرافی را داخل برنامه، مرورگر، فایل APK یا گفت‌وگو وارد نکن. اتصال خصوصی آینده باید از سمت سرور امن و با دسترسی محدود انجام شود.</p>
+        <section class="android-only exchange-account-panel" data-android-only hidden aria-labelledby="binanceAccountTitle">
+          <div class="exchange-panel-heading">
+            <div><b id="binanceAccountTitle">حساب Binance</b><small>اتصال مستقیم · فقط مشاهده موجودی اسپات</small></div>
+            <span class="read-only-chip">READ ONLY</span>
+          </div>
+          <p id="binanceStatus" class="exchange-status" role="status" aria-live="polite">برای مشاهده موجودی، یک کلید فقط‌خواندنی بساز و متصل کن.</p>
+          <div id="binanceBalances" class="exchange-balance-list" hidden></div>
+          <div class="exchange-account-actions">
+            <button id="connectBinanceBtn" class="btn secondary full-width" type="button">اتصال حساب فقط‌خواندنی</button>
+            <button id="refreshBinanceBtn" class="btn secondary" type="button" hidden>به‌روزرسانی موجودی</button>
+            <button id="disconnectBinanceBtn" class="btn danger-quiet" type="button" hidden>حذف کلید از دستگاه</button>
+          </div>
+          <p class="helper">فقط دارایی‌های موجود در کیف پول Spot نمایش داده می‌شوند؛ مقدار آزاد و قفل‌شده جداست. ارزش دلاری کل محاسبه یا حدس زده نمی‌شود و این بخش با پرتفوی مجازی تفاوت دارد.</p>
+        </section>
+
+        <p class="muted small connection-note">در اندروید، اتصال اختیاری فقط‌خواندنی با Android Keystore محافظت می‌شود و کلیدها به سرور MarketPilot ارسال نمی‌شوند. این امکان در نسخه وب فعال نیست. کلید API را در گفت‌وگو، GitHub یا LocalStorage وارد نکن.</p>
         <button id="connectionGuideBtn" class="btn secondary full-width" type="button">راهنمای اتصال امن و محدودیت‌ها</button>
       </article>
 
@@ -325,22 +340,45 @@
     </form>
   </dialog>
 
+  <dialog id="binanceConnectDialog" class="modal binance-connect-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">BINANCE · READ ONLY</p><h3>اتصال حساب فقط‌خواندنی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p class="helper">API Key و API Secret را که برای همین برنامه ساخته‌ای وارد کن. این مقادیر فقط به افزونه بومی اندروید تحویل داده می‌شوند؛ در LocalStorage یا سرور MarketPilot ذخیره نمی‌شوند.</p>
+      <label>API Key
+        <input id="binanceApiKey" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="کلید API" required>
+      </label>
+      <label>API Secret
+        <input id="binanceApiSecret" type="password" maxlength="256" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Secret خصوصی" required>
+      </label>
+      <p class="helper">فقط مجوز Read را فعال کن. هرگونه مجوز معامله، انتقال یا برداشت باید خاموش باشد؛ برنامه این تنظیمات را از Binance بررسی می‌کند.</p>
+      <p id="binanceConnectDialogStatus" class="backup-status" role="status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="saveBinanceCredentialsBtn" type="button" class="btn primary">ذخیره امن و بررسی اتصال</button>
+        <button value="cancel" class="btn secondary">انصراف</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="connectionGuideDialog" class="modal connection-guide">
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">اتصال امن</p><h3>اتصال حساب صرافی و بانک</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
-      <p class="helper">در نسخه فعلی، MarketPilot فقط داده عمومی بازار را می‌خواند. اتصال موجودی خصوصی صرافی، ثبت سفارش واقعی و اتصال بانکی هنوز پیاده‌سازی نشده‌اند.</p>
+      <p class="helper">نسخه اندروید می‌تواند موجودی Spot حساب Binance را به‌صورت فقط‌خواندنی دریافت کند. کلیدها با AES-GCM و کلید غیرقابل‌استخراجِ Android Keystore روی همین دستگاه رمزگذاری می‌شوند؛ به سرور MarketPilot فرستاده نمی‌شوند.</p>
       <div class="guide-block">
-        <b>مسیر پیشنهادی برای صرافی</b>
+        <b>قبل از ساخت کلید API در Binance</b>
         <ol>
-          <li>اتصال خصوصی باید از یک سرور تحت کنترل خودت انجام شود؛ نه از داخل APK یا کد جاوااسکریپت گوشی.</li>
-          <li>برای شروع، فقط کلید API با مجوز مشاهده (Read-only) ساخته شود.</li>
-          <li>مجوز معامله و برداشت غیرفعال بماند و در صورت امکان دسترسی IP محدود شود.</li>
-          <li>کلیدها فقط در متغیرهای محیطی امن سرور نگهداری شوند؛ هرگز در مخزن GitHub یا LocalStorage قرار نگیرند.</li>
+          <li>فقط مجوز خواندن (Read) را فعال کن.</li>
+          <li>معامله Spot/Margin، معاملات مارجین و فیوچرز، انتقال داخلی، انتقال عمومی و برداشت را خاموش نگه دار.</li>
+          <li>در صورت امکان محدودیت IP را فعال کن؛ IP اینترنت موبایل ممکن است تغییر کند و اتصال را نیازمند به‌روزرسانی کند.</li>
+          <li>MarketPilot مجوزها را از خود Binance بررسی می‌کند و اگر مجوز پرخطر فعال باشد، موجودی را نمایش نمی‌دهد.</li>
         </ol>
       </div>
       <div class="guide-block">
         <b>بانک و پرداخت</b>
         <p>اتصال بانکی به ارائه‌دهنده پرداخت و مجوزهای مربوط نیاز دارد. تا آن زمان، شارژ و برداشت برنامه صرفاً تغییر موجودی مجازی است.</p>
+      </div>
+      <div class="guide-block">
+        <b>محدودیت مهم</b>
+        <p>این اتصال فقط موجودی Spot را می‌خواند. هیچ سفارش خرید/فروش، انتقال، واریز یا برداشت واقعی انجام نمی‌شود. اطلاعات Binance با کیف پول تمرینی ادغام نمی‌شود.</p>
       </div>
       <p class="helper">برای استفاده فعلی، هیچ کلید API یا اطلاعات بانکی لازم نیست. حالت آزمایشی مستقل از حساب واقعی کار می‌کند.</p>
       <div class="modal-actions"><button value="cancel" class="btn primary">متوجه شدم</button></div>
