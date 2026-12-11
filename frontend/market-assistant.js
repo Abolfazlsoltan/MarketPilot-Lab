@@ -97,7 +97,7 @@
         ? "کیفیت داده: " + warnings.join(" ") +
           (quality.decision_ready === false ? " برای انتخاب سناریویی، داده کافی نیست." : "")
         : "";
-      pending.textContent = [qualityNotice, answer].filter(Boolean).join("\\n\\n");
+      pending.textContent = [qualityNotice, answer].filter(Boolean).join("\n\n");
       history.push({ role: "user", content: question });
       history.push({ role: "assistant", content: answer.slice(0, 900) });
       while (history.length > 8) history.shift();
