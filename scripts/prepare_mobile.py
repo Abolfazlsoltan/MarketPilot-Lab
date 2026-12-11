@@ -20,7 +20,7 @@ VENDOR = STATIC / "vendor"
 VENDOR.mkdir(parents=True)
 
 shutil.copy2(SOURCE / "index.html", OUTPUT / "index.html")
-for filename in ["app.js", "market-math.js", "market-cache.js", "market-security.js", "market-mode.js", "market-assistant.js", "style.css", "manifest.webmanifest", "icon.svg"]:
+for filename in ["app.js", "market-math.js", "market-cache.js", "market-security.js", "market-mode.js", "paper-pilot.js", "style.css", "manifest.webmanifest", "icon.svg"]:
     shutil.copy2(SOURCE / filename, STATIC / filename)
 shutil.copytree(SOURCE / "icons", STATIC / "icons")
 shutil.copy2(CHART_SOURCE, VENDOR / "lightweight-charts.standalone.production.js")
