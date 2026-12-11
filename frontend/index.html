@@ -107,51 +107,94 @@
 
     <section class="view" id="view-assistant" data-page="assistant">
       <div class="view-heading">
-        <div><p class="eyebrow">MARKETPILOT INTELLIGENCE</p><h1>دستیار هوشمند</h1></div>
-        <span id="assistantStatus" class="data-badge">در حال بررسی</span>
+        <div><p class="eyebrow">MARKETPILOT AUTOPILOT</p><h1>مدیر خودکار آزمایشی</h1></div>
+        <span id="pilotStatus" class="mode-pill live">خاموش</span>
       </div>
-      <article class="panel assistant-intro">
-        <div class="assistant-orbit" aria-hidden="true">✦</div>
-        <div><b>تحلیل‌گر و هم‌صحبت بازار</b>
-          <p>داده‌های عمومی و شاخص‌های RSI، EMA و MACD را توضیح می‌دهد، پرسش‌هایت را پاسخ می‌دهد و سناریوهای آموزشیِ مشروط می‌سازد.</p>
+
+      <article class="panel pilot-intro">
+        <div class="assistant-orbit" aria-hidden="true">⌁</div>
+        <div>
+          <b>مدیریت خودکار سبد مجازی</b>
+          <p>موتور تصمیم‌گیری روی همین گوشی اجرا می‌شود؛ رمزارزها را مقایسه می‌کند، در صورت برقرار بودن شروط خرید یا فروش آزمایشی ثبت می‌کند و کارمزد و لغزش قیمت را حساب می‌کند.</p>
         </div>
       </article>
-      <article class="panel assistant-panel">
-        <div class="assistant-context">
-          <label class="select-label" for="assistantSymbol">نماد
-            <select id="assistantSymbol">
-              <option>BTC/USDT</option><option>ETH/USDT</option><option>BNB/USDT</option>
-              <option>SOL/USDT</option><option>XRP/USDT</option><option>ADA/USDT</option>
-              <option>DOGE/USDT</option><option>AVAX/USDT</option><option>LINK/USDT</option>
-              <option>DOT/USDT</option>
+
+      <article class="panel pilot-setup">
+        <div class="panel-topline">
+          <div><p class="eyebrow">مرحله ۱</p><h2>سرمایهٔ تمرینی</h2></div>
+          <span class="count-tag">فقط مجازی</span>
+        </div>
+        <label class="select-label" for="pilotCapital">سرمایهٔ آغازین (USDT مجازی)
+          <input id="pilotCapital" type="number" min="50" max="10000000" step="10" value="10000" inputmode="decimal">
+        </label>
+        <div class="pilot-settings-grid">
+          <label class="select-label" for="pilotMaxPosition">سقف هر رمزارز از کل حساب
+            <select id="pilotMaxPosition">
+              <option value="0.10">۱۰٪</option>
+              <option value="0.15">۱۵٪</option>
+              <option value="0.20" selected>۲۰٪</option>
             </select>
           </label>
-          <label class="select-label" for="assistantTimeframe">بازه تمرکز
-            <select id="assistantTimeframe"><option value="1h">۱ ساعته</option><option value="4h">۴ ساعته</option><option value="1d">روزانه</option></select>
+          <label class="select-label" for="pilotReserve">ذخیرهٔ نقدی حساب
+            <select id="pilotReserve">
+              <option value="0.10">۱۰٪</option>
+              <option value="0.15" selected>۱۵٪</option>
+              <option value="0.20">۲۰٪</option>
+            </select>
           </label>
-          <button id="assistantClear" class="btn secondary" type="button">گفت‌وگوی تازه</button>
         </div>
-        <div id="assistantMessages" class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
-          <div class="assistant-message assistant">
-            <b>MarketPilot AI</b>
-            <p>سلام. می‌توانم وضعیت شاخص‌ها را توضیح بدهم، اختلاف بازه‌های زمانی را بررسی کنم یا چند سناریوی مشروط را مقایسه کنم. تحلیل من آموزشی است و هیچ معامله‌ای انجام نمی‌دهم.</p>
-          </div>
-        </div>
-        <div class="assistant-quick-prompts">
-          <button class="quick-prompt" type="button" data-ai-prompt="وضعیت فعلی این نماد را بر پایه داده‌های موجود، ساده و دقیق توضیح بده.">خلاصه وضعیت بازار</button>
-          <button class="quick-prompt" type="button" data-ai-prompt="RSI، EMA و MACD در داده فعلی چه چیزی نشان می‌دهند و محدودیت هرکدام چیست؟">توضیح شاخص‌ها</button>
-          <button class="quick-prompt" type="button" data-ai-prompt="سه سناریوی آموزشیِ صعودی، نزولی و خنثی را با شرط تأیید و شرط بی‌اعتبارشدن مقایسه کن؛ هیچ توصیه خرید یا فروشی نده.">مقایسه سناریوها</button>
-          <button class="quick-prompt" type="button" data-ai-prompt="برای این تمرین، یکی از سه تصمیم «ادامه مشاهده»، «صبر تا تأیید بیشتر» یا «داده ناکافی» را انتخاب کن؛ دلیل، شواهد، شرط تغییر تصمیم و محدودیت داده را توضیح بده. هیچ توصیه خرید یا فروش نده.">تصمیم سناریویی</button>
-        </div>
-        <form id="assistantForm" class="assistant-composer">
-          <textarea id="assistantInput" rows="2" maxlength="600" placeholder="سؤالت را درباره بازار یا شاخص‌ها بنویس…" aria-label="پیام به دستیار" disabled></textarea>
-          <button id="assistantSend" class="btn primary" type="submit" disabled>ارسال</button>
-        </form>
-        <p id="assistantAvailability" class="assistant-footnote">وضعیت اتصال در حال بررسی است.</p>
+        <p class="helper">حداقل سرمایهٔ این شبیه‌سازی ۵۰ تتر و حداقل هر سفارش آزمایشی ۱۰ تتر است. این اعداد محدودیت داخلی تمرین‌اند، نه حداقل واریز یا سفارش صرافی.</p>
+        <button id="pilotApplyCapital" class="btn secondary full-width" type="button">اعمال سرمایه و شروع حساب تازه</button>
       </article>
+
+      <article class="panel pilot-console">
+        <div class="panel-topline">
+          <div><p class="eyebrow">مرحله ۲</p><h2>وضعیت عملکرد</h2></div>
+          <span id="pilotModeLabel" class="count-tag">آمادهٔ شروع</span>
+        </div>
+        <div class="pilot-equity">
+          <small>ارزش کل حساب مجازی</small>
+          <strong id="pilotEquity">$1,000.00</strong>
+          <span id="pilotReturn" class="pilot-return">۰٪ بازده</span>
+        </div>
+        <div class="pilot-stat-grid">
+          <div><small>موجودی آزاد</small><b id="pilotCash">$1,000.00</b></div>
+          <div><small>سود / زیان خالص</small><b id="pilotPnl">$0.00</b></div>
+          <div><small>کارمزد جمع‌شده</small><b id="pilotFees">$0.00</b></div>
+          <div><small>موقعیت‌های باز</small><b id="pilotPositions">۰ از ۳</b></div>
+        </div>
+        <div class="pilot-controls">
+          <button id="pilotStart" class="btn primary" type="button">شروع مدیریت خودکار</button>
+          <button id="pilotRunOnce" class="btn secondary" type="button">یک‌بار تحلیل و تصمیم</button>
+          <button id="pilotStop" class="btn danger-quiet" type="button" disabled>توقف</button>
+        </div>
+        <p id="pilotMessage" class="pilot-message">برای شروع، سرمایهٔ مجازی را تنظیم کن یا با مقدار فعلی یک تحلیل آزمایشی اجرا کن.</p>
+      </article>
+
+      <article class="panel">
+        <div class="panel-topline">
+          <div><p class="eyebrow">تصمیم اخیر</p><h2>دلیل تصمیم موتور</h2></div>
+        </div>
+        <div id="pilotDecision" class="pilot-decision">
+          <b>هنوز تصمیمی ثبت نشده است.</b>
+          <p>پس از دریافت قیمت تازه و تاریخچهٔ کافی، دلیل تصمیم اینجا نمایش داده می‌شود.</p>
+        </div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-topline">
+          <div><p class="eyebrow">گزارش فعالیت</p><h2>دفتر تصمیم‌ها و معاملات</h2></div>
+          <span id="pilotLogCount" class="count-tag">۰ مورد</span>
+        </div>
+        <div id="pilotLog" class="pilot-log"><div class="empty-state">هنوز فعالیتی ثبت نشده است.</div></div>
+      </article>
+
       <article class="notice-card assistant-privacy">
         <span class="notice-icon">ⓘ</span>
-        <div><b>حریم خصوصی و محدوده دستیار</b><p>برای پاسخ، نماد، بازه و شاخص‌های عمومی بازار همراه با پیام‌های همین گفت‌وگو به ارائه‌دهنده AI ارسال می‌شوند. اطلاعات شخصی، رمز، کلید API یا اطلاعات حساب را وارد نکن. دستیار فقط تحلیل متنی می‌دهد و به هیچ حساب یا سفارش مالی دسترسی ندارد.</p></div>
+        <div>
+          <b>شفافیت و محدودهٔ اجرا</b>
+          <p>این نسخه از مدل زبانی خارجی یا API هوش مصنوعی استفاده نمی‌کند؛ موتور کمیِ توضیح‌پذیر مستقیماً در برنامه اجرا می‌شود. فقط دادهٔ عمومی بازار از اینترنت گرفته می‌شود. هیچ حساب صرافی، کیف پول یا پول واقعی متصل نیست. ربات فقط وقتی برنامه باز است و دادهٔ تازه در دسترس دارد، هر ۵ دقیقه بررسی می‌کند. نتیجهٔ شبیه‌سازی تضمین‌کنندهٔ عملکرد آینده نیست.</p>
+        </div>
       </article>
     </section>
 
@@ -235,7 +278,7 @@
   <nav class="bottom-nav" aria-label="بخش‌های برنامه">
     <button type="button" class="nav-item active" data-tab="home"><span class="nav-icon">⌂</span><span>خانه</span></button>
     <button type="button" class="nav-item" data-tab="markets"><span class="nav-icon">⌁</span><span>تحلیل</span></button>
-    <button type="button" class="nav-item" data-tab="assistant"><span class="nav-icon">✦</span><span>هوش مصنوعی</span></button>
+    <button type="button" class="nav-item" data-tab="assistant"><span class="nav-icon">✦</span><span>مدیر خودکار</span></button>
     <button type="button" class="nav-item" data-tab="portfolio" data-paper-only hidden><span class="nav-icon">◫</span><span>پرتفوی</span></button>
     <button type="button" class="nav-item" data-tab="settings"><span class="nav-icon">⚙</span><span>تنظیمات</span></button>
   </nav>
@@ -285,7 +328,7 @@
   <script src="/static/market-cache.js"></script>
   <script src="/static/market-security.js"></script>
   <script src="/static/market-mode.js"></script>
+  <script src="/static/paper-pilot.js"></script>
   <script src="/static/app.js"></script>
-  <script src="/static/market-assistant.js"></script>
 </body>
 </html>
