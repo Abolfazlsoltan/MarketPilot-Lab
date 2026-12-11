@@ -93,6 +93,47 @@ def marketPilotVersionName = System.getenv('APP_VERSION_NAME') ?: '0.3.0'
     return gradle
 
 
+def legacy_backup_rules() -> str:
+    """Exclude the Binance credential preference file from legacy Android backups."""
+    return """<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+</full-backup-content>
+"""
+
+
+def modern_backup_rules() -> str:
+    """Exclude the Binance credential preference file from cloud and device transfer."""
+    return """<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+    </device-transfer>
+</data-extraction-rules>
+"""
+
+
+def configure_android_backup(manifest: str) -> str:
+    """Disable automatic backup and exclude private exchange credentials on all backup paths."""
+    updated = disable_android_backup(manifest)
+    if 'android:fullBackupContent=' not in updated:
+        updated = updated.replace(
+            'android:allowBackup="false"',
+            'android:allowBackup="false" android:fullBackupContent="@xml/marketpilot_backup_legacy"',
+            1,
+        )
+    if 'android:dataExtractionRules=' not in updated:
+        updated = updated.replace(
+            'android:allowBackup="false"',
+            'android:allowBackup="false" android:dataExtractionRules="@xml/marketpilot_data_extraction"',
+            1,
+        )
+    return updated
+
+
 def main() -> None:
     if not ANDROID.exists():
         raise SystemExit("Android project not found. Run npx cap add android first.")
@@ -145,7 +186,7 @@ def disable_android_backup(manifest: str) -> str:
 
     manifest_path = APP / "src" / "main" / "AndroidManifest.xml"
     manifest = require_file(manifest_path)
-    manifest = disable_android_backup(manifest)
+    manifest = configure_android_backup(manifest)
     for permission in (
         "android.permission.INTERNET",
         "android.permission.REQUEST_INSTALL_PACKAGES",
@@ -175,6 +216,13 @@ def disable_android_backup(manifest: str) -> str:
         raise SystemExit("FileProvider is present but its @xml/file_paths configuration is missing.")
 
     manifest_path.write_text(manifest, encoding="utf-8")
+    (RES_XML / "marketpilot_backup_legacy.xml").write_text(
+        legacy_backup_rules(), encoding="utf-8"
+    )
+    (RES_XML / "marketpilot_data_extraction.xml").write_text(
+        modern_backup_rules(), encoding="utf-8"
+    )
+
     (RES_XML / "file_paths.xml").write_text(
         """<?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
@@ -191,7 +239,7 @@ def disable_android_backup(manifest: str) -> str:
     gradle_path = APP / "build.gradle"
     gradle_path.write_text(patch_app_gradle(require_file(gradle_path)), encoding="utf-8")
 
-    print("Configured the native updater, Android install permission, app version and optional release signing.")
+    print("Configured the native updater, Android backup exclusions, app version and optional release signing.")
 
 
 if __name__ == "__main__":
