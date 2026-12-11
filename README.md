@@ -64,13 +64,13 @@ In GitHub, open **Settings → Secrets and variables → Actions** for this repo
 
 Keep at least two secure backups of the keystore and its passwords. If the private signing key is lost, future APKs cannot be signed as the same app identity and installed as seamless updates. A key is not literally guaranteed to last forever; Android's signing and key-validity requirements still apply.
 
-After adding the secrets, run the **Build Android APK** workflow manually, or push a change that matches its Android build paths. A successful signed build publishes a GitHub Release containing **MarketPilot.apk** and **MarketPilot-update.json**. Later workflow runs use the same signing key and increasing Android version codes.
+After adding the secrets, run the **Build Android APK** workflow manually, or push a change that matches its Android build paths. A successful signed build publishes a GitHub Release containing **MarketPilot.apk** and **MarketPilot-update.json**. Later workflow runs use the same signing key and increasing Android version codes. The workflow rejects a partially configured signing setup instead of silently publishing a debug build. When all four secrets are empty it can still build a debug preview, but that preview is not an update release.
 
 ### In-app updates
 
-On Android, the update panel checks the latest published release from inside MarketPilot. It downloads the APK over HTTPS, verifies its SHA-256 checksum against the release manifest, and opens Android's package installer.
+On Android, MarketPilot automatically checks the latest published release shortly after each app launch. The update status and release notes are shown in **Settings → Update MarketPilot**. You can also press the check button manually. A new APK is downloaded only after you confirm the update; the app verifies its SHA-256 checksum against the release manifest before opening Android's package installer.
 
-Android requires the user to approve installation. Depending on Android settings, the first update may also require allowing MarketPilot to install packages from this source. The app cannot silently install updates on a normal, non-rooted Android device.
+Android still requires the user to approve installation. Depending on Android settings, the first update may also require allowing MarketPilot to install packages from this source. The app cannot silently install updates on a normal, non-rooted Android device.
 
 **One-time migration:** the older CI builds were debug-signed with a temporary key. If one of those builds is currently installed, Android will generally require uninstalling it once before installing the first stable, permanently signed release. Back up the local practice data first. After that migration, later releases signed by the same key can update the installed app without uninstalling it, preserving the app's local data.
 

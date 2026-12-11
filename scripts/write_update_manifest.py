@@ -26,8 +26,13 @@ def main() -> None:
     if not apk.is_file():
         raise SystemExit(f"APK not found: {apk}")
 
-    version_code = int(os.environ["APP_VERSION_CODE"])
-    version_name = os.environ["APP_VERSION_NAME"]
+    try:
+        version_code = int(os.environ["APP_VERSION_CODE"])
+        version_name = os.environ["APP_VERSION_NAME"].strip()
+    except (KeyError, ValueError):
+        raise SystemExit("APP_VERSION_CODE and APP_VERSION_NAME must be set to valid release values.") from None
+    if version_code <= 0 or not version_name:
+        raise SystemExit("The Android release version must be positive and non-empty.")
     notes = os.environ.get("APP_RELEASE_NOTES", "")
 
     manifest = {
