@@ -107,95 +107,69 @@
 
     <section class="view" id="view-assistant" data-page="assistant">
       <div class="view-heading">
-        <div><p class="eyebrow">MARKETPILOT AUTOPILOT</p><h1>مدیر خودکار آزمایشی</h1></div>
-        <span id="pilotStatus" class="mode-pill live">خاموش</span>
+        <div><p class="eyebrow">MARKETPILOT • SMART PAPER DESK</p><h1>مرکز مدیریت سرمایه</h1><p class="muted small">یک محیط تمرینی ساده برای دیدن عملکرد تصمیم‌های خودکار</p></div>
+        <span id="pilotStatus" class="mode-pill live">متوقف</span>
       </div>
-
-      <article class="panel pilot-intro">
-        <div class="assistant-orbit" aria-hidden="true">⌁</div>
-        <div>
-          <b>مدیریت خودکار سبد مجازی</b>
-          <p>موتور تصمیم‌گیری روی همین گوشی اجرا می‌شود؛ رمزارزها را مقایسه می‌کند، در صورت برقرار بودن شروط خرید یا فروش آزمایشی ثبت می‌کند و کارمزد و لغزش قیمت را حساب می‌کند.</p>
-        </div>
+      <article class="pilot-hero">
+        <div class="pilot-hero-top"><span class="hero-chip">حساب آزمایشی · بدون پول واقعی</span><span class="hero-chip">پردازش روی گوشی</span></div>
+        <h2>سرمایه‌ات را در بازار شبیه‌سازی کن</h2>
+        <p>مقدار فرضی تعیین کن، اجازه بده موتور محلی بازار را بررسی کند و بعد دقیق ببین چه تصمیمی گرفته و چرا.</p>
+        <div class="pilot-hero-actions"><button class="btn primary" type="button" id="heroStart" data-action="pilot-start">شروع شبیه‌سازی</button><button class="btn secondary" type="button" data-tab="portfolio">مشاهدهٔ حساب</button></div>
       </article>
-
       <article class="panel pilot-setup">
-        <div class="panel-topline">
-          <div><p class="eyebrow">مرحله ۱</p><h2>سرمایهٔ تمرینی</h2></div>
-          <span class="count-tag">فقط مجازی</span>
-        </div>
-        <label class="select-label" for="pilotCapital">سرمایهٔ آغازین (USDT مجازی)
+        <div class="panel-topline"><div><p class="eyebrow">گام اول</p><h2>ساخت حساب تمرینی</h2></div><span class="count-tag">رایگان و مجازی</span></div>
+        <p class="helper">این مبلغ فقط عددی برای آزمایش است؛ از کارت بانکی یا حساب واقعی پولی برداشت نمی‌شود.</p>
+        <label class="select-label" for="pilotCapital">سرمایهٔ شروع به تتر فرضی (USDT)
           <input id="pilotCapital" type="number" min="50" max="10000000" step="10" value="10000" inputmode="decimal">
         </label>
+        <div class="fx-panel">
+          <div><b>نمایش معادل به تومان</b><small>نرخ تبدیل را خودت وارد کن؛ برنامه نرخ لحظه‌ای را حدس نمی‌زند.</small></div>
+          <label class="fx-input-label" for="pilotFxRate">هر ۱ تتر چند تومان؟
+            <input id="pilotFxRate" type="number" min="1" step="1000" inputmode="numeric" placeholder="مثلاً نرخ روز">
+          </label>
+          <p id="pilotTomanPreview" class="fx-preview">برای دیدن معادل تومان، نرخ تبدیل را وارد کن.</p>
+        </div>
         <div class="pilot-settings-grid">
-          <label class="select-label" for="pilotMaxPosition">سقف هر رمزارز از کل حساب
-            <select id="pilotMaxPosition">
-              <option value="0.10">۱۰٪</option>
-              <option value="0.15">۱۵٪</option>
-              <option value="0.20" selected>۲۰٪</option>
-            </select>
+          <label class="select-label" for="pilotMaxPosition">حداکثر سهم هر رمزارز
+            <select id="pilotMaxPosition"><option value="0.10">۱۰٪ از حساب</option><option value="0.15">۱۵٪ از حساب</option><option value="0.20" selected>۲۰٪ از حساب</option></select>
+            <small class="field-help">مثلاً ۲۰٪ یعنی از هر ۱۰۰ هزار تومان ارزش حساب، حداکثر ۲۰ هزار تومان برای یک رمزارز.</small>
           </label>
-          <label class="select-label" for="pilotReserve">ذخیرهٔ نقدی حساب
-            <select id="pilotReserve">
-              <option value="0.10">۱۰٪</option>
-              <option value="0.15" selected>۱۵٪</option>
-              <option value="0.20">۲۰٪</option>
-            </select>
+          <label class="select-label" for="pilotReserve">پولی که نقد می‌ماند
+            <select id="pilotReserve"><option value="0.10">۱۰٪</option><option value="0.15" selected>۱۵٪</option><option value="0.20">۲۰٪</option></select>
+            <small class="field-help">این قسمت برای خریدهای بعدی خرج نمی‌شود.</small>
           </label>
         </div>
-        <p class="helper">حداقل سرمایهٔ این شبیه‌سازی ۵۰ تتر و حداقل هر سفارش آزمایشی ۱۰ تتر است. این اعداد محدودیت داخلی تمرین‌اند، نه حداقل واریز یا سفارش صرافی.</p>
-        <button id="pilotApplyCapital" class="btn secondary full-width" type="button">اعمال سرمایه و شروع حساب تازه</button>
+        <button id="pilotApplyCapital" class="btn secondary full-width" type="button">ساخت حساب تمرینی</button>
       </article>
-
       <article class="panel pilot-console">
-        <div class="panel-topline">
-          <div><p class="eyebrow">مرحله ۲</p><h2>وضعیت عملکرد</h2></div>
-          <span id="pilotModeLabel" class="count-tag">آمادهٔ شروع</span>
-        </div>
-        <div class="pilot-equity">
-          <small>ارزش کل حساب مجازی</small>
-          <strong id="pilotEquity">$1,000.00</strong>
-          <span id="pilotReturn" class="pilot-return">۰٪ بازده</span>
-        </div>
+        <div class="panel-topline"><div><p class="eyebrow">داشبورد حساب</p><h2>وضعیت سرمایه</h2></div><span id="pilotModeLabel" class="count-tag">آمادهٔ شروع</span></div>
+        <div class="pilot-equity"><small>ارزش کل حساب مجازی <span class="info-dot" title="موجودی نقدی + ارزش روز دارایی‌های تمرینی">؟</span></small><strong id="pilotEquity">$10,000.00</strong><span id="pilotTomanEquity" class="toman-equivalent"></span><span id="pilotReturn" class="pilot-return">۰٪ تغییر نسبت به شروع</span></div>
         <div class="pilot-stat-grid">
-          <div><small>موجودی آزاد</small><b id="pilotCash">$1,000.00</b></div>
-          <div><small>سود / زیان خالص</small><b id="pilotPnl">$0.00</b></div>
-          <div><small>کارمزد جمع‌شده</small><b id="pilotFees">$0.00</b></div>
-          <div><small>موقعیت‌های باز</small><b id="pilotPositions">۰ از ۳</b></div>
+          <div><small>پول نقدِ باقی‌مانده <span title="مبلغی که هنوز صرف خرید نشده است">ⓘ</span></small><b id="pilotCash">$10,000.00</b><em id="pilotTomanCash"></em></div>
+          <div><small>سود یا زیان فعلی <span title="تفاوت ارزش فعلی حساب با سرمایهٔ شروع، بدون احتساب واریزهای مجازی جدید">ⓘ</span></small><b id="pilotPnl">$0.00</b><em id="pilotTomanPnl"></em></div>
+          <div><small>کارمزد شبیه‌سازی‌شده <span title="هزینهٔ فرضی ثبت‌شده برای معاملات تمرینی">ⓘ</span></small><b id="pilotFees">$0.00</b></div>
+          <div><small>دارایی‌های در حال نگهداری</small><b id="pilotPositions">۰ از ۳</b></div>
         </div>
-        <div class="pilot-controls">
-          <button id="pilotStart" class="btn primary" type="button">شروع مدیریت خودکار</button>
-          <button id="pilotRunOnce" class="btn secondary" type="button">یک‌بار تحلیل و تصمیم</button>
-          <button id="pilotStop" class="btn danger-quiet" type="button" disabled>توقف</button>
-        </div>
-        <p id="pilotMessage" class="pilot-message">برای شروع، سرمایهٔ مجازی را تنظیم کن یا با مقدار فعلی یک تحلیل آزمایشی اجرا کن.</p>
+        <div class="pilot-controls"><button id="pilotStart" class="btn primary" type="button">شروع بررسی خودکار</button><button id="pilotRunOnce" class="btn secondary" type="button">فقط یک‌بار بررسی کن</button><button id="pilotStop" class="btn danger-quiet" type="button" disabled>توقف بررسی خودکار</button></div>
+        <p id="pilotMessage" class="pilot-message">اول حساب تمرینی را بساز؛ بعد می‌توانی یک بررسی انجام بدهی.</p>
       </article>
-
       <article class="panel">
-        <div class="panel-topline">
-          <div><p class="eyebrow">تصمیم اخیر</p><h2>دلیل تصمیم موتور</h2></div>
-        </div>
-        <div id="pilotDecision" class="pilot-decision">
-          <b>هنوز تصمیمی ثبت نشده است.</b>
-          <p>پس از دریافت قیمت تازه و تاریخچهٔ کافی، دلیل تصمیم اینجا نمایش داده می‌شود.</p>
-        </div>
+        <div class="panel-topline"><div><p class="eyebrow">توضیح ساده</p><h2>موتور چه تصمیمی گرفت؟</h2></div></div>
+        <div id="pilotDecision" class="pilot-decision"><b>هنوز تحلیلی ثبت نشده است.</b><p>بعد از بررسی داده‌های بازار، نتیجه و دلیل آن اینجا به زبان ساده نوشته می‌شود.</p></div>
       </article>
-
       <article class="panel">
-        <div class="panel-topline">
-          <div><p class="eyebrow">گزارش فعالیت</p><h2>دفتر تصمیم‌ها و معاملات</h2></div>
-          <span id="pilotLogCount" class="count-tag">۰ مورد</span>
-        </div>
-        <div id="pilotLog" class="pilot-log"><div class="empty-state">هنوز فعالیتی ثبت نشده است.</div></div>
-      </article>
-
-      <article class="notice-card assistant-privacy">
-        <span class="notice-icon">ⓘ</span>
-        <div>
-          <b>شفافیت و محدودهٔ اجرا</b>
-          <p>این نسخه از مدل زبانی خارجی یا API هوش مصنوعی استفاده نمی‌کند؛ موتور کمیِ توضیح‌پذیر مستقیماً در برنامه اجرا می‌شود. فقط دادهٔ عمومی بازار از اینترنت گرفته می‌شود. هیچ حساب صرافی، کیف پول یا پول واقعی متصل نیست. ربات فقط وقتی برنامه باز است و دادهٔ تازه در دسترس دارد، هر ۵ دقیقه بررسی می‌کند. نتیجهٔ شبیه‌سازی تضمین‌کنندهٔ عملکرد آینده نیست.</p>
+        <div class="panel-topline"><div><p class="eyebrow">شفافیت مالی</p><h2>راهنمای اعداد و علامت‌ها</h2></div></div>
+        <div class="glossary-grid">
+          <div><b>USDT / تتر</b><p>واحدی دیجیتال که قیمتش معمولاً نزدیک یک دلار آمریکا نگه داشته می‌شود؛ در این برنامه فقط واحد محاسباتی تمرین است.</p></div>
+          <div><b>٪ درصد</b><p>سهم یا تغییر نسبت به یک مقدار. ۵٪ از ۱۰۰٬۰۰۰ تومان برابر ۵٬۰۰۰ تومان است.</p></div>
+          <div><b>سود +</b><p>ارزش حساب نسبت به مبنا بیشتر شده است؛ هنوز سود قطعی یا پول قابل برداشت نیست.</p></div>
+          <div><b>زیان −</b><p>ارزش حساب نسبت به مبنا کمتر شده است؛ ممکن است با تغییر قیمت عوض شود.</p></div>
+          <div><b>ذخیرهٔ نقدی</b><p>بخشی از موجودی که فعلاً برای خرید دارایی استفاده نمی‌شود.</p></div>
+          <div><b>کارمزد</b><p>هزینهٔ فرضی هر معامله که از نتیجهٔ شبیه‌سازی کم می‌شود.</p></div>
         </div>
       </article>
+      <article class="panel"><div class="panel-topline"><div><p class="eyebrow">گزارش کامل</p><h2>دفتر تصمیم‌ها و معاملات</h2></div><span id="pilotLogCount" class="count-tag">۰ مورد</span></div><div id="pilotLog" class="pilot-log"><div class="empty-state">هنوز فعالیتی ثبت نشده است.</div></div></article>
+      <article class="notice-card assistant-privacy"><span class="notice-icon">ⓘ</span><div><b>دربارهٔ حساب و هوش مصنوعی</b><p>این نسخه موتور تحلیلی قاعده‌محور دارد، نه چت‌بات زبانی؛ تصمیم‌ها را از داده‌های عمومی و قواعد مشخص می‌سازد. اطلاعات حساب روی همین دستگاه ذخیره می‌شود. حساب بانکی، کارت، واریز واقعی، برداشت واقعی یا اتصال صرافی در این نسخه وجود ندارد. این محیط برای آموزش و آزمایش است و سود آینده را پیش‌بینی یا تضمین نمی‌کند.</p></div></article>
     </section>
 
     <section class="view" id="view-portfolio" data-page="portfolio" data-paper-only hidden>
