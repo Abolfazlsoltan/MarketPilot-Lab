@@ -88,9 +88,18 @@
       let data = {};
       try { data = await response.json(); } catch (_) {}
       if (!response.ok) throw new Error(data.detail || "پاسخ دستیار دریافت نشد.");
-      pending.textContent = data.answer || "پاسخی دریافت نشد.";
+      const answer = String(data.answer || "پاسخی دریافت نشد.");
+      const quality = data.data_quality || {};
+      const warnings = Array.isArray(quality.warnings)
+        ? quality.warnings.filter(item => typeof item === "string" && item.trim())
+        : [];
+      const qualityNotice = warnings.length
+        ? "کیفیت داده: " + warnings.join(" ") +
+          (quality.decision_ready === false ? " برای انتخاب سناریویی، داده کافی نیست." : "")
+        : "";
+      pending.textContent = [qualityNotice, answer].filter(Boolean).join("\n\n");
       history.push({ role: "user", content: question });
-      history.push({ role: "assistant", content: String(data.answer || "").slice(0, 900) });
+      history.push({ role: "assistant", content: answer.slice(0, 900) });
       while (history.length > 8) history.shift();
       setStatus("متصل", "منبع: " + (data.source || "داده عمومی") + " · " +
         new Date(data.fetched_at || Date.now()).toLocaleTimeString("fa-IR"), true);
