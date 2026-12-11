@@ -110,6 +110,8 @@ jobs:
               for key, value in values.items():
                   if not value or "\n" in value or "\r" in value:
                       raise SystemExit("Invalid signing bundle configuration.")
+                  if key != "MARKETPILOT_KEYSTORE_PATH":
+                      print(f"::add-mask::{value}", flush=True)
                   env.write(f"{key}={value}\n")
           with open(sys.argv[4], "a") as output:
               output.write("has_key=true\n")
@@ -131,6 +133,9 @@ jobs:
               test -s "$RUNNER_TEMP/marketpilot-release.jks"
               chmod 600 "$RUNNER_TEMP/marketpilot-release.jks"
               keytool -list -keystore "$RUNNER_TEMP/marketpilot-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+              echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+              echo "::add-mask::$ANDROID_KEY_PASSWORD"
+              echo "::add-mask::$ANDROID_KEY_ALIAS"
               {
                 echo "MARKETPILOT_KEYSTORE_PATH=$RUNNER_TEMP/marketpilot-release.jks"
                 echo "MARKETPILOT_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"

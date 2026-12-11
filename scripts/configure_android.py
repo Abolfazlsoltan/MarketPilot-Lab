@@ -93,6 +93,28 @@ def marketPilotVersionName = System.getenv('APP_VERSION_NAME') ?: '0.3.0'
     return gradle
 
 
+def disable_android_backup(manifest: str) -> str:
+    """Keep local account credentials and WebView data out of Android cloud backups."""
+    marker = "<application"
+    if marker not in manifest:
+        raise SystemExit("Could not locate the Android application manifest element.")
+    attribute = re.compile(r"""android:allowBackup\s*=\s*["'][^"']*["']""")
+    if attribute.search(manifest):
+        updated, count = attribute.subn('android:allowBackup="false"', manifest, count=1)
+        if count != 1:
+            raise SystemExit("Could not disable Android automatic app backups.")
+        return updated
+    updated, count = re.subn(
+        r"<application\b",
+        '<application android:allowBackup="false"',
+        manifest,
+        count=1,
+    )
+    if count != 1:
+        raise SystemExit("Could not safely disable Android automatic app backups.")
+    return updated
+
+
 def legacy_backup_rules() -> str:
     """Exclude the Binance credential preference file from legacy Android backups."""
     return """<?xml version="1.0" encoding="utf-8"?>
@@ -161,27 +183,6 @@ public class MainActivity extends BridgeActivity {{
 """,
         encoding="utf-8",
     )
-
-def disable_android_backup(manifest: str) -> str:
-    """Keep local account credentials and WebView data out of Android cloud backups."""
-    marker = "<application"
-    if marker not in manifest:
-        raise SystemExit("Could not locate the Android application manifest element.")
-    attribute = re.compile(r"""android:allowBackup\s*=\s*["'][^"']*["']""")
-    if attribute.search(manifest):
-        updated, count = attribute.subn('android:allowBackup="false"', manifest, count=1)
-        if count != 1:
-            raise SystemExit("Could not disable Android automatic app backups.")
-        return updated
-    updated, count = re.subn(
-        r"<application\b",
-        '<application android:allowBackup="false"',
-        manifest,
-        count=1,
-    )
-    if count != 1:
-        raise SystemExit("Could not safely disable Android automatic app backups.")
-    return updated
 
 
     manifest_path = APP / "src" / "main" / "AndroidManifest.xml"
