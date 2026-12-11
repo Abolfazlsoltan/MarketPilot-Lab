@@ -5,12 +5,12 @@ const MODE_KEY="marketpilot.mode.v1";
 function getModeStorage(){try{return window.localStorage;}catch(_){return null;}}
 let appMode=window.MarketMode?window.MarketMode.load(getModeStorage(),MODE_KEY):"live";
 const isPaperMode=()=>Boolean(window.MarketMode&&window.MarketMode.canSimulate(appMode));
-const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0,dataTimeframe:null};
+const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0,dataTimeframe:null,paperPilotRunning:false,pilotCycleBusy:false};
 const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fa=n=>Number(n||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function fresh(){return {version:2,profile:{name:"معامله‌گر",email:""},cash:INITIAL,startingCash:INITIAL,externalFlows:0,positions:{},history:[],closedTrades:[]};}
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v?.version===2&&Number.isFinite(v.cash)&&v.cash>=0&&v.positions&&typeof v.positions==="object"&&Array.isArray(v.history)){if(!Number.isFinite(v.externalFlows))v.externalFlows=0;if(!Number.isFinite(v.startingCash)||v.startingCash<=0)v.startingCash=INITIAL;if(!v.profile||typeof v.profile.name!=="string")v.profile={name:"معامله‌گر",email:""};if(!Array.isArray(v.closedTrades))v.closedTrades=[];for(const s of Object.keys(v.positions)){const p=v.positions[s];if(!p||!Number.isFinite(p.amount)||p.amount<=0||!Number.isFinite(p.avgPrice)||p.avgPrice<=0)delete v.positions[s];}return v;}}catch(e){console.warn("Local profile read failed",e);}return fresh();}
+function fresh(){return {version:2,profile:{name:"معامله‌گر",email:""},cash:INITIAL,startingCash:INITIAL,externalFlows:0,positions:{},history:[],closedTrades:[],pilotSettings:{maxPositionPct:0.20,reservePct:0.15},pilotLog:[],pilotPeakEquity:INITIAL};}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v?.version===2&&Number.isFinite(v.cash)&&v.cash>=0&&v.positions&&typeof v.positions==="object"&&Array.isArray(v.history)){if(!Number.isFinite(v.externalFlows))v.externalFlows=0;if(!Number.isFinite(v.startingCash)||v.startingCash<=0)v.startingCash=INITIAL;if(!v.profile||typeof v.profile.name!=="string")v.profile={name:"معامله‌گر",email:""};if(!Array.isArray(v.closedTrades))v.closedTrades=[];if(!v.pilotSettings||typeof v.pilotSettings!=="object")v.pilotSettings={maxPositionPct:0.20,reservePct:0.15};if(![0.10,0.15,0.20].includes(Number(v.pilotSettings.maxPositionPct)))v.pilotSettings.maxPositionPct=0.20;if(![0.10,0.15,0.20].includes(Number(v.pilotSettings.reservePct)))v.pilotSettings.reservePct=0.15;if(!Array.isArray(v.pilotLog))v.pilotLog=[];if(!Number.isFinite(v.pilotPeakEquity)||v.pilotPeakEquity<=0)v.pilotPeakEquity=v.startingCash;for(const s of Object.keys(v.positions)){const p=v.positions[s];if(!p||!Number.isFinite(p.amount)||p.amount<=0||!Number.isFinite(p.avgPrice)||p.avgPrice<=0)delete v.positions[s];}return v;}}catch(e){console.warn("Local profile read failed",e);}return fresh();}
 let book=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(book));}catch(e){notify("فضای ذخیره‌سازی مرورگر کافی نیست.");}}
 function notify(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>$("toast").classList.remove("show"),2600);}
@@ -74,6 +74,125 @@ function renderProfile(){const n=book.profile.name||"معامله‌گر";$("wel
 function renderPortfolio(){const m=metrics(),keys=Object.keys(book.positions),wins=book.closedTrades.filter(t=>t.pnl>0).length;$("equity").textContent="$"+money(m.equity);$("cash").textContent="$"+money(book.cash);$("totalPnl").textContent=(m.pnl>=0?"+$":"-$")+money(Math.abs(m.pnl));$("totalPnl").className=m.pnl>=0?"positive":"negative";$("pnlPercent").textContent=fa(book.startingCash?m.pnl/book.startingCash*100:0)+"٪ بازده";$("openPositions").textContent=fa(keys.length);$("practiceBalance").textContent="$"+money(book.cash);$("tradeCount").textContent=fa(book.history.filter(t=>t.side==="BUY"||t.side==="SELL").length);$("winCount").textContent=fa(wins);$("winRate").textContent=book.closedTrades.length?fa(wins/book.closedTrades.length*100)+"٪":"—";$("positionCount").textContent=fa(keys.length)+" موقعیت";
 $("positions").innerHTML=keys.length?keys.map(s=>{const p=book.positions[s],price=m.px[s]||p.lastPrice||p.avgPrice,pnl=(price-p.avgPrice)*p.amount;return '<div class="position"><div><b>'+esc(s)+'</b><small>میانگین خرید: '+money(p.avgPrice)+'</small></div><div style="text-align:left"><b>'+money(p.amount)+' واحد</b><small class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+money(pnl)+' USDT</small></div></div>';}).join(""):'<div class="empty">هنوز موقعیت بازی نداری.</div>';
 $("history").innerHTML=book.history.length?[...book.history].reverse().slice(0,10).map(t=>{const label=t.side=="BUY"?"خرید":t.side=="SELL"?"فروش":t.side=="DEMO_DEPOSIT"?"واریز مجازی":"برداشت مجازی";return '<div class="history-item"><div><b>'+label+' '+esc(t.symbol)+'</b><small>'+new Date(t.time).toLocaleString("fa-IR")+'</small></div><div style="text-align:left"><b>'+money(t.amount*t.price)+' USDT</b><small>'+((t.side==="BUY"||t.side==="SELL")?money(t.amount)+" × "+money(t.price)+(t.fee?" · کارمزد "+money(t.fee):""):"ثبت محلی")+'</small></div></div>';}).join(""):'<div class="empty">هنوز معامله‌ای ثبت نشده است.</div>';}
+
+function logPilot(entry){
+ if(!Array.isArray(book.pilotLog))book.pilotLog=[];
+ book.pilotLog.push({time:new Date().toISOString(),...entry});
+ book.pilotLog=book.pilotLog.slice(-60);save();
+}
+function renderPilot(){
+ if(!$("pilotEquity"))return;
+ const m=metrics(),pnl=m.pnl,returnPct=book.startingCash?100*pnl/book.startingCash:0;
+ const fees=book.history.reduce((sum,item)=>sum+Math.max(0,Number(item.fee)||0),0);
+ const positionCount=Object.keys(book.positions).length;
+ $("pilotStatus").textContent=state.paperPilotRunning?"فعال":"متوقف";
+ $("pilotStatus").classList.toggle("live",!state.paperPilotRunning);
+ $("pilotModeLabel").textContent=state.paperPilotRunning?"بررسی خودکار هر ۵ دقیقه":"اجرای دستی / متوقف";
+ $("pilotEquity").textContent="$"+money(m.equity);
+ $("pilotCash").textContent="$"+money(book.cash);
+ $("pilotPnl").textContent=(pnl>=0?"+$":"-$")+money(Math.abs(pnl));
+ $("pilotPnl").className=pnl>=0?"positive":"negative";
+ $("pilotReturn").textContent=(returnPct>=0?"+":"")+fa(returnPct)+"٪ بازده از سرمایهٔ آغازین";
+ $("pilotReturn").className="pilot-return "+(returnPct>=0?"positive":"negative");
+ $("pilotFees").textContent="$"+money(fees);
+ $("pilotPositions").textContent=fa(positionCount)+" از ۳";
+ $("pilotStart").disabled=state.paperPilotRunning;
+ $("pilotStop").disabled=!state.paperPilotRunning;
+ if(document.activeElement!==$("pilotCapital"))$("pilotCapital").value=String(book.startingCash||INITIAL);
+ if(document.activeElement!==$("pilotMaxPosition"))$("pilotMaxPosition").value=String(book.pilotSettings.maxPositionPct||0.20);
+ if(document.activeElement!==$("pilotReserve"))$("pilotReserve").value=String(book.pilotSettings.reservePct||0.15);
+ const logs=Array.isArray(book.pilotLog)?[...book.pilotLog].reverse():[];
+ const latest=logs[0];
+ if(latest){
+  $("pilotDecision").innerHTML="<b>"+esc(latest.title||"تصمیم ثبت‌شده")+"</b><p>"+esc(latest.text||"")+"</p>"+
+    (latest.symbol?'<small>'+esc(latest.symbol)+(Number.isFinite(Number(latest.score))?' · امتیاز '+fa(latest.score):"")+'</small>':"");
+  $("pilotMessage").textContent=latest.text||"آخرین نوبت تحلیل ثبت شد.";
+ }else{
+  $("pilotDecision").innerHTML="<b>هنوز تصمیمی ثبت نشده است.</b><p>پس از دریافت قیمت تازه و تاریخچهٔ کافی، دلیل تصمیم اینجا نمایش داده می‌شود.</p>";
+ }
+ $("pilotLogCount").textContent=fa(logs.length)+" مورد";
+ $("pilotLog").innerHTML=logs.length?logs.slice(0,10).map(item=>{
+  const label=item.type==="trade"?(item.side==="BUY"?"خرید آزمایشی":"فروش آزمایشی"):"تحلیل";
+  const amount=item.amount?'<small>'+fa(item.amount)+' واحد · قیمت '+money(item.price)+' · کارمزد '+money(item.fee||0)+' USDT</small>':"";
+  return '<div class="pilot-log-item"><div><b>'+label+(item.symbol?" · "+esc(item.symbol):"")+'</b><small>'+new Date(item.time).toLocaleString("fa-IR")+'</small><p>'+esc(item.text||"")+'</p>'+amount+'</div></div>';
+ }).join(""):'<div class="empty-state">هنوز فعالیتی ثبت نشده است.</div>';
+}
+function executePilotAction(action){
+ const side=action.side,symbol=action.symbol,price=Number(action.price),amount=Number(action.amount);
+ if(!["BUY","SELL"].includes(side)||!Number.isFinite(price)||price<=0||!Number.isFinite(amount)||amount<=0)return false;
+ const gross=price*amount,fee=gross*PAPER_FEE_RATE,time=new Date().toISOString();
+ let p=book.positions[symbol];
+ if(side==="BUY"){
+  const debit=gross+fee;if(debit>book.cash+1e-8)return false;
+  if(!p)p=book.positions[symbol]={amount:0,avgPrice:0,lastPrice:price};
+  const nextAmount=p.amount+amount;p.avgPrice=(p.avgPrice*p.amount+debit)/nextAmount;
+  p.amount=nextAmount;p.lastPrice=price;book.cash-=debit;
+ }else{
+  if(!p||amount>p.amount+1e-8)return false;
+  const soldAmount=Math.min(amount,p.amount),net=gross-fee;
+  const realized=net-p.avgPrice*soldAmount;
+  book.closedTrades.push({symbol,pnl:realized,amount:soldAmount,price,fee,time});
+  book.cash+=net;p.amount-=soldAmount;p.lastPrice=price;if(p.amount<1e-10)delete book.positions[symbol];
+ }
+ book.history.push({side,symbol,price,amount,fee,time,source:"pilot",reason:action.reason||""});
+ book.history=book.history.slice(-200);book.closedTrades=book.closedTrades.slice(-500);
+ logPilot({type:"trade",side,symbol,amount,price,fee,score:action.score,title:side==="BUY"?"خرید آزمایشی خودکار":"فروش آزمایشی خودکار",text:action.reason||"ثبت طبق قواعد موتور محلی."});
+ return true;
+}
+function runPilotCycle(silent=true){
+ if(!isPaperMode()){if(!silent)notify("ابتدا حالت آزمایشی را فعال کن.");return false;}
+ if(state.pilotCycleBusy)return false;
+ if(!window.PaperPilot){$("pilotMessage").textContent="موتور تصمیم‌گیری محلی بارگذاری نشد.";return false;}
+ state.pilotCycleBusy=true;
+ try{
+  const m=metrics(),peak=Math.max(Number(book.pilotPeakEquity)||Number(book.startingCash)||INITIAL,m.equity);
+  book.pilotPeakEquity=peak;
+  const drawdown=peak>0?(peak-m.equity)/peak:0;
+  if(drawdown>=0.15){
+   state.paperPilotRunning=false;
+   logPilot({type:"decision",title:"توقف حفاظتی",text:"افت حساب از اوج ثبت‌شده به ۱۵٪ رسید؛ مدیریت خودکار برای جلوگیری از ادامهٔ شبیه‌سازی متوقف شد."});
+   renderPortfolio();renderPilot();if(!silent)notify("توقف حفاظتی فعال شد؛ افت حساب به ۱۵٪ رسید.");return false;
+  }
+  const result=window.PaperPilot.evaluateCycle({
+   rows:state.rows,positions:book.positions,cash:book.cash,equity:m.equity,
+   settings:{...book.pilotSettings,feeRate:PAPER_FEE_RATE,slippageRate:0.0005,minimumOrderUsdt:10,maxPositions:3}
+  });
+  let completed=0;for(const action of result.actions){if(executePilotAction(action))completed++;}
+  const title=completed?"تصمیم و معاملهٔ آزمایشی ثبت شد":result.status==="insufficient_data"?"دادهٔ کافی نیست":"بدون معامله";
+  logPilot({type:"decision",title,text:result.reason+(result.notes&&result.notes.length?" "+result.notes.join(" "):""),score:result.actions.length?result.actions[0].score:undefined});
+  save();renderPortfolio();renderPilot();
+  if(!silent)notify(completed?completed+" معاملهٔ آزمایشی ثبت شد.":result.reason);
+  return completed>0;
+ }catch(error){
+  console.warn("Paper pilot cycle failed",error);$("pilotMessage").textContent="اجرای نوبت آزمایشی ناموفق بود؛ موجودی تغییر نکرد.";
+  if(!silent)notify("اجرای موتور آزمایشی ناموفق بود.");return false;
+ }finally{state.pilotCycleBusy=false;renderPilot();}
+}
+function applyPilotCapital(){
+ const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value);
+ if(!Number.isFinite(amount)||amount<50||amount>10000000){notify("سرمایهٔ آغازین باید بین ۵۰ تا ۱۰٬۰۰۰٬۰۰۰ تتر مجازی باشد.");return;}
+ if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}
+ if(!confirm("با اعمال سرمایهٔ جدید، تمام موقعیت‌ها، معاملات و گزارش‌های فعلی حساب آزمایشی پاک می‌شوند. ادامه می‌دهی؟"))return;
+ const profile=book.profile;state.paperPilotRunning=false;book=fresh();book.profile=profile;book.cash=amount;book.startingCash=amount;book.pilotPeakEquity=amount;book.pilotSettings={maxPositionPct,reservePct};save();renderProfile();renderPortfolio();renderPilot();notify("حساب آزمایشی تازه با سرمایهٔ مجازی تنظیم شد.");
+}
+function startPaperPilot(){
+ if(!isPaperMode())applyMode("paper");state.paperPilotRunning=true;renderPilot();
+ const ready=state.rows.some(row=>window.PaperPilot&&window.PaperPilot.decisionReady(row));
+ if(!ready){$("pilotMessage").textContent="در حال دریافت دادهٔ تازه؛ پس از آماده‌شدن داده‌ها اولین تصمیم اجرا می‌شود.";scan(true);return;}
+ runPilotCycle(false);
+}
+function runPilotOnce(){
+ if(!isPaperMode())applyMode("paper");
+ if(!state.rows.some(row=>window.PaperPilot&&window.PaperPilot.decisionReady(row))){$("pilotMessage").textContent="برای تحلیل، دادهٔ تازه دریافت می‌شود.";scan(true);return;}
+ runPilotCycle(false);
+}
+function stopPaperPilot(){
+ state.paperPilotRunning=false;
+ logPilot({type:"decision",title:"مدیریت خودکار متوقف شد",text:"ربات دیگر معاملهٔ آزمایشی جدیدی انجام نمی‌دهد؛ موقعیت‌های باز در حساب مجازی باقی می‌مانند."});
+ renderPilot();notify("مدیریت خودکار متوقف شد.");
+renderPilot();
+}
+
 function signalText(signal){
  return signal==="BUY"?"بررسی ورود":signal==="SELL"?"روند نزولی":"فعلاً صبر";
 }
@@ -172,6 +291,7 @@ async function scan(silent=false){
     state.dataTimeframe=tf;
     if(window.MarketCache)window.MarketCache.save(state.rows,tf,d.source);
     renderMarket();renderHomeOpportunities();renderPortfolio();
+    if(state.paperPilotRunning)runPilotCycle(true);
 
     const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
     if(btc&&!btc.error){
@@ -288,7 +408,8 @@ async function importBackup(file){
 function configureCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;} $("capitalAmount").value=String(book.startingCash||INITIAL);$("capitalDialog").showModal();}
 function confirmCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;}const amount=Number($("capitalAmount").value);if(!Number.isFinite(amount)||amount<100||amount>100000000){notify("موجودی اولیه باید بین ۱۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تتر باشد.");return;}if(!confirm("با تغییر سرمایه اولیه، همه معاملات و موقعیت‌های تمرینی فعلی پاک می‌شوند. ادامه می‌دهید؟"))return;const profile=book.profile;book=fresh();book.cash=amount;book.startingCash=amount;book.profile=profile;save();renderPortfolio();$("capitalDialog").close();notify("سرمایه تمرین تنظیم شد.");}
 function editProfile(){$("profileName").value=book.profile.name||"";$("profileEmail").value=book.profile.email||"";$("profileDialog").showModal();}
-$("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
+$("liveModeBtn").addEventListener("click",()=>applyMode("live"));$("paperModeBtn").addEventListener("click",()=>applyMode("paper"));
+$("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
 $("saveProfile").addEventListener("click",()=>{const name=$("profileName").value.trim();if(!name){notify("نام نمایشی را وارد کنید.");return;}book.profile={name,email:$("profileEmail").value.trim()};save();renderProfile();$("profileDialog").close();notify("پروفایل محلی ذخیره شد.");});
 $("depositBtn").addEventListener("click",()=>openCash("deposit"));$("withdrawBtn").addEventListener("click",()=>openCash("withdraw"));$("confirmCash").addEventListener("click",executeCash);
 $("capitalBtn").addEventListener("click",configureCapital);$("confirmCapital").addEventListener("click",confirmCapital);$("resetBtn").addEventListener("click",()=>{if(!isPaperMode()){notify("بازنشانی حساب فقط در حالت آزمایشی فعال است.");return;}if(!confirm("موجودی و تمام معاملات تمرینی پاک و حساب به ۱۰٬۰۰۰ تتر بازگردانی شود؟"))return;const profile=book.profile;book=fresh();book.profile=profile;save();renderPortfolio();notify("تمرین از ابتدا آغاز شد.");});
@@ -301,8 +422,8 @@ function applyMode(mode,persist=true){
   $("paperModeBtn").setAttribute("aria-pressed",String(paper));
   document.querySelectorAll("[data-paper-only]").forEach(element=>{element.hidden=!paper;});
   document.querySelectorAll("[data-live-only]").forEach(element=>{element.hidden=paper;});
-  if(!paper&&document.querySelector('.view[data-page="portfolio"]')?.classList.contains("active"))navigateTab("home");
-  renderMarket();
+  if(!paper){if(state.paperPilotRunning)state.paperPilotRunning=false;if(document.querySelector('.view[data-page="portfolio"]')?.classList.contains("active"))navigateTab("home");}
+  renderMarket();renderPilot();
 }
 function navigateTab(name){
  if(name==="portfolio"&&!isPaperMode()){notify("پرتفوی فقط در حالت آزمایشی در دسترس است.");name="home";}
@@ -310,6 +431,7 @@ function navigateTab(name){
  document.querySelectorAll(".nav-item").forEach(button=>button.classList.toggle("active",button.dataset.tab===name));
  if(name==="portfolio")renderPortfolio();
  if(name==="markets")renderMarket();
+ if(name==="assistant")renderPilot();
  window.scrollTo({top:0,behavior:"smooth"});
 }
 document.querySelectorAll(".nav-item,[data-tab]").forEach(button=>button.addEventListener("click",()=>navigateTab(button.dataset.tab)));
@@ -320,13 +442,13 @@ state.refreshTimer=setInterval(()=>{if(!document.hidden)scan(true);},300000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&state.lastScanAt&&Date.now()-state.lastScanAt>300000)scan(true);});
 if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 applyMode(appMode,false);
-renderProfile();renderPortfolio();
+renderProfile();renderPortfolio();renderPilot();
 const cachedMarket=window.MarketCache?.load();
 if(cachedMarket){
   state.rows=cachedMarket.rows;
   state.dataTimeframe=cachedMarket.timeframe;
   if(["1h","4h","1d"].includes(cachedMarket.timeframe))$("timeframe").value=cachedMarket.timeframe;
-  renderMarket();renderHomeOpportunities();renderPortfolio();
+  renderMarket();renderHomeOpportunities();renderPortfolio();renderPilot();
   const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
   if(btc){
     $("btcPrice").textContent=Number.isFinite(Number(btc.price))?"$"+priceText(btc.price):"—";
