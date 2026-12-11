@@ -99,3 +99,5 @@ def test_decision_mode_is_observation_only():
     assert "صبر تا تأیید بیشتر" in assistant.SYSTEM_PROMPT
     assert "داده ناکافی" in assistant.SYSTEM_PROMPT
     assert "پیشنهاد معامله نیست" in assistant.SYSTEM_PROMPT
+    assert "decision_ready برابر false" in assistant.SYSTEM_PROMPT
+    assert "هیچ مقدار null" in assistant.SYSTEM_PROMPT

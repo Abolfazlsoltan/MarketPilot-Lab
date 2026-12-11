@@ -66,6 +66,65 @@ async def service_worker():
     return FileResponse(FRONTEND / "sw.js", media_type="application/javascript")
 
 
+def _assistant_data_quality(item: dict, analysis: dict) -> dict:
+    """Build deterministic quality metadata for the assistant and its UI."""
+    timeframe_data = analysis.get("timeframes") or {}
+    expected = ("1h", "4h", "1d")
+    usable = [
+        timeframe for timeframe in expected
+        if bool((timeframe_data.get(timeframe) or {}).get("enough"))
+    ]
+    insufficient = [timeframe for timeframe in expected if timeframe not in usable]
+    reported_missing = set(item.get("data_errors") or [])
+    missing = [
+        timeframe for timeframe in expected
+        if timeframe in reported_missing or timeframe in insufficient
+    ]
+
+    price = item.get("price")
+    try:
+        price_available = price is not None and float(price) > 0
+    except (TypeError, ValueError):
+        price_available = False
+    ticker_available = not bool(item.get("ticker_error")) and price_available
+    price_source = (
+        "ticker" if ticker_available
+        else "last_closed_candle" if price_available
+        else "unavailable"
+    )
+
+    warnings = []
+    if missing:
+        warnings.append(
+            "تاریخچه کندل بسته‌شده برای بازه‌های "
+            + "، ".join(missing)
+            + " کافی نیست."
+        )
+    if not ticker_available:
+        warnings.append(
+            "قیمت تیکر دریافت نشد؛ "
+            + ("قیمت آخرین کندل بسته‌شده نمایش داده شده است." if price_available
+               else "قیمت معتبر در دسترس نیست.")
+        )
+    if item.get("partial") and not missing:
+        warnings.append("دریافت داده این نماد ناقص بوده است.")
+
+    decision_ready = len(usable) == len(expected) and price_available
+    complete = decision_ready and ticker_available and not bool(item.get("partial"))
+    return {
+        "status": "complete" if complete else "incomplete",
+        "complete": complete,
+        "decision_ready": decision_ready,
+        "usable_timeframes": usable,
+        "missing_timeframes": missing,
+        "timeframe_coverage": round(len(usable) / len(expected), 2),
+        "ticker_available": ticker_available,
+        "price_available": price_available,
+        "price_source": price_source,
+        "warnings": warnings,
+    }
+
+
 @app.get("/api/assistant/status")
 async def assistant_status():
     return ai_assistant.public_status()
@@ -96,6 +155,7 @@ async def assistant_chat(payload: AssistantChatRequest, request: Request):
             "change_24h_pct": item.get("change_24h"),
             "quote_volume_24h": item.get("volume_24h"),
             "closed_candle_analysis": analysis,
+            "data_quality": _assistant_data_quality(item, analysis),
             "method": METHOD,
             "mode": "read_only_educational_analysis",
         }
@@ -110,6 +170,7 @@ async def assistant_chat(payload: AssistantChatRequest, request: Request):
             "model": config.model,
             "source": market_context["source"],
             "fetched_at": market_context["fetched_at"],
+            "data_quality": market_context["data_quality"],
             "disclaimer": "تحلیل آموزشی است؛ توصیه مالی یا دستور معامله نیست.",
         }
     except HTTPException:
