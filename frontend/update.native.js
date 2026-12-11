@@ -96,4 +96,10 @@ if (isAndroidNative()) {
       installButton.textContent = 'تلاش دوباره برای نصب';
     }
   });
+
+  // Check the published release automatically after the app starts.
+  // Android still requires the user to confirm installation.
+  window.setTimeout(() => {
+    if (!document.hidden) checkButton.click();
+  }, 1200);
 }
