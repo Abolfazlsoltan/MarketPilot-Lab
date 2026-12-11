@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,8 +11,10 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from app.indicators import METHOD, analyze_symbol, clean_candles, split_closed
-from app.market import fetch_candles, fetch_market_snapshot
+from app.market import EXCHANGE_ID, fetch_candles, fetch_market_snapshot
 from app import assistant as ai_assistant
+
+log = logging.getLogger("marketpilot.main")
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,6 +43,17 @@ class AssistantChatRequest(BaseModel):
     timeframe: Literal["1h", "4h", "1d"] = "1h"
     history: list[AssistantHistoryMessage] = Field(default_factory=list, max_length=8)
 app.mount("/static", StaticFiles(directory=str(FRONTEND)), name="static")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/")
@@ -105,6 +119,7 @@ async def assistant_chat(payload: AssistantChatRequest, request: Request):
     except ai_assistant.AssistantProviderError as exc:
         raise HTTPException(502, str(exc)) from None
     except Exception:
+        log.exception("Assistant chat failed")
         raise HTTPException(502, "دریافت داده یا پاسخ دستیار موقتاً ناموفق بود.") from None
 
 
@@ -117,6 +132,11 @@ async def health():
         "portfolio_storage": "browser-localStorage",
         "trading_mode": "paper_only",
         "analysis": "closed-candle-multi-timeframe",
+        "exchange": EXCHANGE_ID,
+        "timeframes": sorted(TIMEFRAMES),
+        "indicators": ["RSI(14)", "EMA(12/26)", "MACD(12,26,9)", "ATR(14)"],
+        "score_weights": {"1h": 0.25, "4h": 0.35, "1d": 0.40},
+        "assistant": ai_assistant.public_status(),
     }
 
 
@@ -137,7 +157,12 @@ def check_symbol(symbol: str) -> str:
 @app.get("/api/scan")
 async def scan(symbols: str | None = None, timeframe: str = Query(default="1h")):
     check_timeframe(timeframe)
-    selected = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else DEFAULT_SYMBOLS
+    raw = symbols.split(",") if symbols else list(DEFAULT_SYMBOLS)
+    selected: list[str] = []
+    for part in raw:
+        value = part.strip().upper()
+        if value and value not in selected:
+            selected.append(value)
     if not selected or len(selected) > 30:
         raise HTTPException(400, "بین ۱ تا ۳۰ نماد معتبر وارد کنید")
     for symbol in selected:
@@ -147,6 +172,7 @@ async def scan(symbols: str | None = None, timeframe: str = Query(default="1h"))
     except ValueError as exc:
         raise HTTPException(400, "صرافی پیکربندی‌شده پشتیبانی نمی‌شود") from exc
     except Exception as exc:
+        log.warning("Market snapshot failed: %s", type(exc).__name__)
         raise HTTPException(502, "داده بازار موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.") from exc
 
     output = []
@@ -156,20 +182,25 @@ async def scan(symbols: str | None = None, timeframe: str = Query(default="1h"))
             continue
         try:
             analysis = analyze_symbol(item.get("series") or {})
-        except Exception:
+        except Exception as exc:
+            log.warning("Analysis failed for %s: %s", item.get("symbol"), type(exc).__name__)
             output.append({"symbol": item.get("symbol"), "error": "تحلیل این نماد انجام نشد"})
             continue
-        output.append({
+        row = {
             "symbol": item.get("symbol"),
             "price": item.get("price"),
             "change_24h": item.get("change_24h"),
             "volume_24h": item.get("volume_24h"),
             "source": item.get("source"),
             **analysis,
-        })
+        }
+        if item.get("partial"):
+            row["partial"] = True
+            row["data_errors"] = item.get("data_errors") or []
+        output.append(row)
     return {
         "timeframe": timeframe,
-        "source": "binance-public" if os.getenv("EXCHANGE_ID", "binance") == "binance" else os.getenv("EXCHANGE_ID", "binance"),
+        "source": "binance-public" if EXCHANGE_ID == "binance" else EXCHANGE_ID,
         "method": METHOD,
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "results": output,
@@ -215,6 +246,7 @@ async def backtest(
     except HTTPException:
         raise
     except Exception as exc:
+        log.warning("Backtest failed: %s", type(exc).__name__)
         raise HTTPException(502, "داده بک‌تست موقتاً در دسترس نیست") from exc
 
 
@@ -235,4 +267,5 @@ async def candles(
     except HTTPException:
         raise
     except Exception as exc:
+        log.warning("Candles failed: %s", type(exc).__name__)
         raise HTTPException(502, "داده کندل موقتاً در دسترس نیست") from exc

@@ -7,7 +7,9 @@ TF_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 METHOD = (
     "RSI(14) وایلدر، EMA(12/26) و MACD(12,26,9) فقط روی کندل‌های بسته‌شده. "
     "امتیاز ترکیبی: ۲۵٪ یک‌ساعته، ۳۵٪ چهارساعته، ۴۰٪ روزانه. "
-    "تغییر ۲۴ساعته در امتیاز وارد نمی‌شود."
+    "تغییر ۲۴ساعته در امتیاز وارد نمی‌شود. "
+    "ATR(14) و نسبت حجم کندل آخر به میانگین ۲۰ کندل قبل فقط برای شفافیت نمایش داده می‌شوند "
+    "و در امتیاز یا سیگنال دخالتی ندارند."
 )
 
 
@@ -92,6 +94,32 @@ def _rsi(values: list[float], period: int = 14) -> float:
     return 100 - (100 / (1 + avg_gain / avg_loss))
 
 
+def _atr(candles: list[list[float]], period: int = 14) -> float | None:
+    """Wilder ATR. Returns None when there is not enough history."""
+    if len(candles) < period + 1:
+        return None
+    true_ranges: list[float] = []
+    for previous, current in zip(candles, candles[1:]):
+        high, low, prev_close = current[2], current[3], previous[4]
+        true_ranges.append(max(high - low, abs(high - prev_close), abs(low - prev_close)))
+    atr = sum(true_ranges[:period]) / period
+    for tr in true_ranges[period:]:
+        atr = (atr * (period - 1) + tr) / period
+    return atr
+
+
+def _volume_ratio(candles: list[list[float]], window: int = 20) -> float | None:
+    """Last closed volume divided by the mean of the previous `window` closed volumes."""
+    if len(candles) < window + 1:
+        return None
+    volumes = [row[5] for row in candles]
+    baseline = volumes[-window - 1:-1]
+    mean = sum(baseline) / window
+    if mean <= 0:
+        return None
+    return volumes[-1] / mean
+
+
 def analyze_candles(candles: list[list[float]]) -> dict:
     """Score one closed-candle series. Callers should pass only closed bars."""
     cleaned = clean_candles(candles)
@@ -111,6 +139,8 @@ def analyze_candles(candles: list[list[float]]) -> dict:
     signal_line = _ema(macd_line, 9)
     hist = macd_line[-1] - signal_line[-1]
     current_rsi = _rsi(closes)
+    current_atr = _atr(cleaned)
+    current_volume_ratio = _volume_ratio(cleaned)
 
     score = 0
     reasons: list[str] = []
@@ -134,6 +164,10 @@ def analyze_candles(candles: list[list[float]]) -> dict:
         reasons.append("RSI بالای 70 و احتمال داغ‌شدن حرکت")
     elif current_rsi < 30:
         reasons.append("RSI زیر 30؛ احتمال اشباع فروش، اما نیازمند تأیید")
+    if current_volume_ratio is not None and current_volume_ratio >= 2.0:
+        reasons.append("حجم کندل آخر حدود " + str(round(current_volume_ratio, 1)) + " برابر میانگین ۲۰ کندل قبل است")
+    elif current_volume_ratio is not None and current_volume_ratio <= 0.5:
+        reasons.append("حجم کندل آخر کم‌تر از نصف میانگین ۲۰ کندل قبل است")
     direction = "BUY" if score >= 2 else "SELL" if score <= -2 else "HOLD"
     return {
         "signal": direction,
@@ -145,6 +179,9 @@ def analyze_candles(candles: list[list[float]]) -> dict:
         "macd_signal": round(signal_line[-1], 8),
         "macd_hist": round(hist, 8),
         "close": round(closes[-1], 8),
+        "atr": None if current_atr is None else round(current_atr, 8),
+        "atr_pct": None if current_atr is None else round(current_atr / closes[-1] * 100, 2),
+        "volume_ratio_20": None if current_volume_ratio is None else round(current_volume_ratio, 2),
         "reasons": reasons,
         "enough": True,
         "closed_candles": len(cleaned),
@@ -208,6 +245,8 @@ def combine_timeframes(per: dict) -> dict:
             "ema_slow": item.get("ema_slow"),
             "macd_hist": item.get("macd_hist"),
             "close": item.get("close"),
+            "atr_pct": item.get("atr_pct"),
+            "volume_ratio_20": item.get("volume_ratio_20"),
             "closed_candles": item.get("closed_candles", 0),
             "last_closed_time": item.get("last_closed_time"),
             "enough": bool(item.get("enough")),
@@ -220,6 +259,8 @@ def combine_timeframes(per: dict) -> dict:
         "ema_fast": primary.get("ema_fast"),
         "ema_slow": primary.get("ema_slow"),
         "macd_hist": primary.get("macd_hist"),
+        "atr_pct": primary.get("atr_pct"),
+        "volume_ratio_20": primary.get("volume_ratio_20"),
         "reasons": reasons[:6],
         "timeframe_scores": scores,
         "timeframes": compact,

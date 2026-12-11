@@ -174,57 +174,110 @@ async def fetch_candles(symbol: str, timeframe: str = "1h", limit: int = 120):
         await exchange.close()
 
 
-async def _one_binance(symbol: str) -> dict:
+async def _safe_ticker(symbol: str) -> dict | None:
     try:
-        ticker, hour, four, day = await asyncio.gather(
-            asyncio.to_thread(rest_ticker, symbol),
-            asyncio.to_thread(rest_klines, symbol, "1h", LIMITS["1h"]),
-            asyncio.to_thread(rest_klines, symbol, "4h", LIMITS["4h"]),
-            asyncio.to_thread(rest_klines, symbol, "1d", LIMITS["1d"]),
-        )
-        price = ticker["price"]
-        if price is None and hour:
-            price = hour[-1][4]
-        return {
-            "symbol": symbol,
-            "price": price,
-            "change_24h": ticker["change_24h"],
-            "volume_24h": ticker["volume_24h"],
-            "series": {"1h": hour, "4h": four, "1d": day},
-            "source": "binance-public",
-        }
+        return await asyncio.to_thread(rest_ticker, symbol)
     except Exception as exc:
-        log.warning("Snapshot failed for %s: %s", symbol, exc)
-        return {"symbol": symbol, "error": public_error(exc)}
+        log.warning("Ticker failed for %s: %s", symbol, type(exc).__name__)
+        return None
+
+
+async def _safe_klines(symbol: str, timeframe: str, limit: int) -> list[list[float]] | None:
+    try:
+        return await asyncio.to_thread(rest_klines, symbol, timeframe, limit)
+    except Exception as exc:
+        log.warning("Klines %s failed for %s: %s", timeframe, symbol, type(exc).__name__)
+        return None
+
+
+def _price_from_series(series: dict) -> float | None:
+    for timeframe in ("1h", "4h", "1d"):
+        rows = series.get(timeframe) or []
+        if rows:
+            return float(rows[-1][4])
+    return None
+
+
+async def _one_binance(symbol: str) -> dict:
+    ticker, hour, four, day = await asyncio.gather(
+        _safe_ticker(symbol),
+        _safe_klines(symbol, "1h", LIMITS["1h"]),
+        _safe_klines(symbol, "4h", LIMITS["4h"]),
+        _safe_klines(symbol, "1d", LIMITS["1d"]),
+    )
+    series = {"1h": hour or [], "4h": four or [], "1d": day or []}
+    data_errors = [tf for tf in ("1h", "4h", "1d") if not series[tf]]
+
+    if ticker is None and len(data_errors) == len(series):
+        log.warning("All market requests failed for %s", symbol)
+        return {"symbol": symbol, "error": "داده این نماد موقتاً دریافت نشد"}
+
+    price = ticker["price"] if ticker else None
+    if price is None:
+        price = _price_from_series(series)
+    row = {
+        "symbol": symbol,
+        "price": price,
+        "change_24h": ticker["change_24h"] if ticker else None,
+        "volume_24h": ticker["volume_24h"] if ticker else None,
+        "series": series,
+        "source": "binance-public",
+    }
+    if data_errors:
+        row["partial"] = True
+        row["data_errors"] = data_errors
+    if ticker is None:
+        row["ticker_error"] = True
+    return row
+
+
+async def _safe_ccxt(exchange, method_name: str, *args):
+    try:
+        return await _ccxt_call(exchange, method_name, *args)
+    except Exception as exc:
+        log.warning("ccxt %s failed for %s: %s", method_name, args[0] if args else "?", type(exc).__name__)
+        return None
 
 
 async def _one_ccxt(exchange, symbol: str) -> dict:
-    try:
-        ticker, hour, four, day = await asyncio.gather(
-            _ccxt_call(exchange, "fetch_ticker", symbol),
-            _ccxt_call(exchange, "fetch_ohlcv", symbol, "1h", None, LIMITS["1h"]),
-            _ccxt_call(exchange, "fetch_ohlcv", symbol, "4h", None, LIMITS["4h"]),
-            _ccxt_call(exchange, "fetch_ohlcv", symbol, "1d", None, LIMITS["1d"]),
-        )
+    ticker, hour, four, day = await asyncio.gather(
+        _safe_ccxt(exchange, "fetch_ticker", symbol),
+        _safe_ccxt(exchange, "fetch_ohlcv", symbol, "1h", None, LIMITS["1h"]),
+        _safe_ccxt(exchange, "fetch_ohlcv", symbol, "4h", None, LIMITS["4h"]),
+        _safe_ccxt(exchange, "fetch_ohlcv", symbol, "1d", None, LIMITS["1d"]),
+    )
+    series = {"1h": hour or [], "4h": four or [], "1d": day or []}
+    data_errors = [tf for tf in ("1h", "4h", "1d") if not series[tf]]
+
+    parsed = None
+    if ticker is not None:
         parsed = parse_ticker({
             "lastPrice": ticker.get("last"),
             "priceChangePercent": ticker.get("percentage"),
             "quoteVolume": ticker.get("quoteVolume"),
         })
-        price = parsed["price"]
-        if price is None and hour:
-            price = hour[-1][4]
-        return {
-            "symbol": symbol,
-            "price": price,
-            "change_24h": parsed["change_24h"],
-            "volume_24h": parsed["volume_24h"],
-            "series": {"1h": hour, "4h": four, "1d": day},
-            "source": EXCHANGE_ID,
-        }
-    except Exception as exc:
-        log.warning("Snapshot failed for %s: %s", symbol, exc)
-        return {"symbol": symbol, "error": public_error(exc)}
+
+    if parsed is None and len(data_errors) == len(series):
+        log.warning("All ccxt requests failed for %s", symbol)
+        return {"symbol": symbol, "error": "داده این نماد موقتاً دریافت نشد"}
+
+    price = parsed["price"] if parsed else None
+    if price is None:
+        price = _price_from_series(series)
+    row = {
+        "symbol": symbol,
+        "price": price,
+        "change_24h": parsed["change_24h"] if parsed else None,
+        "volume_24h": parsed["volume_24h"] if parsed else None,
+        "series": series,
+        "source": EXCHANGE_ID,
+    }
+    if data_errors:
+        row["partial"] = True
+        row["data_errors"] = data_errors
+    if parsed is None:
+        row["ticker_error"] = True
+    return row
 
 
 async def fetch_market_snapshot(symbols: list[str], timeframe: str = "1h", limit: int = 120):

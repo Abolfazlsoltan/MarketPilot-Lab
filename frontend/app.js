@@ -29,20 +29,24 @@ async function nativeApi(url){
   if(!symbols.length||symbols.length>30||symbols.some(s=>!/^[A-Z0-9]{2,12}\/[A-Z0-9]{2,12}$/.test(s)))throw new Error("فهرست نمادها معتبر نیست.");
   const results=await mapWithLimit(symbols,3,async symbol=>{
    const pair=symbol.replace("/","");
-   const [ticker,c1,c4,c1d]=await Promise.all([
-    publicMarketRequest("ticker/24hr",{symbol:pair}),
-    fetchNativeCandles(symbol,"1h",160),
-    fetchNativeCandles(symbol,"4h",120),
-    fetchNativeCandles(symbol,"1d",120)
-   ]);
-   const price=Number(ticker.lastPrice),change=Number(ticker.priceChangePercent),volume=Number(ticker.quoteVolume);
-   return Object.assign({
+   const safeTicker=async()=>{try{return await publicMarketRequest("ticker/24hr",{symbol:pair});}catch(_){return null;}};
+   const safeCandles=async(tf,limit)=>{try{return await fetchNativeCandles(symbol,tf,limit);}catch(_){return null;}};
+   const [ticker,c1,c4,c1d]=await Promise.all([safeTicker(),safeCandles("1h",160),safeCandles("4h",120),safeCandles("1d",120)]);
+   const series={"1h":c1||[],"4h":c4||[],"1d":c1d||[]};
+   const dataErrors=["1h","4h","1d"].filter(tf=>!series[tf].length);
+   if(ticker===null&&dataErrors.length===3)throw new Error("داده این نماد موقتاً دریافت نشد");
+   const price=Number(ticker&&ticker.lastPrice),change=Number(ticker&&ticker.priceChangePercent),volume=Number(ticker&&ticker.quoteVolume);
+   const fallbackPrice=()=>{for(const tf of ["1h","4h","1d"]){if(series[tf].length)return series[tf][series[tf].length-1][4];}return null;};
+   const row=Object.assign({
     symbol:symbol,
-    price:Number.isFinite(price)&&price>0?price:(c1.length?c1[c1.length-1][4]:null),
+    price:(Number.isFinite(price)&&price>0)?price:fallbackPrice(),
     change_24h:Number.isFinite(change)?change:null,
     volume_24h:Number.isFinite(volume)?volume:null,
     source:"binance-public"
-   }, MarketMath.analyzeSymbol({"1h":c1,"4h":c4,"1d":c1d}));
+   }, MarketMath.analyzeSymbol(series));
+   if(dataErrors.length){row.partial=true;row.data_errors=dataErrors;}
+   if(ticker===null)row.ticker_error=true;
+   return row;
   });
   return {timeframe:tf,results:results,source:"binance-public",fetched_at:new Date().toISOString()};
  }
@@ -69,7 +73,7 @@ function metrics(){const px=prices();let value=0;for(const [s,p] of Object.entri
 function renderProfile(){const n=book.profile.name||"معامله‌گر";$("welcomeName").textContent=n;$("accountName").textContent=n;$("accountEmail").textContent=book.profile.email||"پروفایل محلی";}
 function renderPortfolio(){const m=metrics(),keys=Object.keys(book.positions),wins=book.closedTrades.filter(t=>t.pnl>0).length;$("equity").textContent="$"+money(m.equity);$("cash").textContent="$"+money(book.cash);$("totalPnl").textContent=(m.pnl>=0?"+$":"-$")+money(Math.abs(m.pnl));$("totalPnl").className=m.pnl>=0?"positive":"negative";$("pnlPercent").textContent=fa(book.startingCash?m.pnl/book.startingCash*100:0)+"٪ بازده";$("openPositions").textContent=fa(keys.length);$("practiceBalance").textContent="$"+money(book.cash);$("tradeCount").textContent=fa(book.history.filter(t=>t.side==="BUY"||t.side==="SELL").length);$("winCount").textContent=fa(wins);$("winRate").textContent=book.closedTrades.length?fa(wins/book.closedTrades.length*100)+"٪":"—";$("positionCount").textContent=fa(keys.length)+" موقعیت";
 $("positions").innerHTML=keys.length?keys.map(s=>{const p=book.positions[s],price=m.px[s]||p.lastPrice||p.avgPrice,pnl=(price-p.avgPrice)*p.amount;return '<div class="position"><div><b>'+esc(s)+'</b><small>میانگین خرید: '+money(p.avgPrice)+'</small></div><div style="text-align:left"><b>'+money(p.amount)+' واحد</b><small class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+money(pnl)+' USDT</small></div></div>';}).join(""):'<div class="empty">هنوز موقعیت بازی نداری.</div>';
-$("history").innerHTML=book.history.length?[...book.history].reverse().slice(0,10).map(t=>{const label=t.side==="BUY"?"خرید":t.side==="SELL"?"فروش":t.side==="DEMO_DEPOSIT"?"واریز مجازی":"برداشت مجازی";return '<div class="history-item"><div><b>'+label+' '+esc(t.symbol)+'</b><small>'+new Date(t.time).toLocaleString("fa-IR")+'</small></div><div style="text-align:left"><b>'+money(t.amount*t.price)+' USDT</b><small>'+((t.side==="BUY"||t.side==="SELL")?money(t.amount)+" × "+money(t.price)+(t.fee?" · کارمزد "+money(t.fee):""):"ثبت محلی")+'</small></div></div>';}).join(""):'<div class="empty">هنوز معامله‌ای ثبت نشده است.</div>';}
+$("history").innerHTML=book.history.length?[...book.history].reverse().slice(0,10).map(t=>{const label=t.side=="BUY"?"خرید":t.side=="SELL"?"فروش":t.side=="DEMO_DEPOSIT"?"واریز مجازی":"برداشت مجازی";return '<div class="history-item"><div><b>'+label+' '+esc(t.symbol)+'</b><small>'+new Date(t.time).toLocaleString("fa-IR")+'</small></div><div style="text-align:left"><b>'+money(t.amount*t.price)+' USDT</b><small>'+((t.side==="BUY"||t.side==="SELL")?money(t.amount)+" × "+money(t.price)+(t.fee?" · کارمزد "+money(t.fee):""):"ثبت محلی")+'</small></div></div>';}).join(""):'<div class="empty">هنوز معامله‌ای ثبت نشده است.</div>';}
 function signalText(signal){
  return signal==="BUY"?"بررسی ورود":signal==="SELL"?"روند نزولی":"فعلاً صبر";
 }
@@ -83,7 +87,13 @@ function detailBlock(x){
  const fmt=v=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:4});
  const reasons=(x.reasons||[]).map(r=>"<li>"+esc(r)+"</li>").join("");
  const when=h.last_closed_time?new Date(h.last_closed_time).toLocaleString("fa-IR"):"—";
- return '<details class="market-detail"><summary>جزئیات محاسبه</summary><p class="metric-line">RSI ۱۴ یک‌ساعته '+fmt(x.rsi)+' · EMA12 '+fmt(h.ema_fast)+' · EMA26 '+fmt(h.ema_slow)+' · MACD '+fmt(h.macd_hist)+'</p><p class="metric-line">حجم ۲۴س '+compactUsd(x.volume_24h)+' · اطمینان '+confidenceText(x.confidence)+' · آخرین کندل بسته '+when+'</p>'+(reasons?'<ul class="reason-list">'+reasons+'</ul>':'')+'<p class="metric-line">ترکیب امتیاز: ۲۵٪ یک‌ساعته، ۳۵٪ چهارساعته، ۴۰٪ روزانه. توصیه مالی نیست.</p></details>';
+ const atrPct=x.atr_pct==null?"—":Number(x.atr_pct).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+"٪";
+ const volRatio=x.volume_ratio_20==null?"—":Number(x.volume_ratio_20).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1})+"×";
+ const tfLabels={"1h":"یک‌ساعته","4h":"چهارساعته","1d":"روزانه"};
+ const partialNote=(x.partial&&Array.isArray(x.data_errors)&&x.data_errors.length)
+   ?'<p class="metric-line partial-note">نکته داده: بخش‌های '+x.data_errors.map(tf=>tfLabels[tf]||tf).join(" و ")+' در این نوبت دریافت نشد؛ تحلیل همان‌ها «داده کافی نیست» می‌شود.</p>'
+   :"";
+ return '<details class="market-detail"><summary>جزئیات محاسبه</summary><p class="metric-line">RSI ۱۴ یک‌ساعته '+fmt(x.rsi)+' · EMA12 '+fmt(h.ema_fast)+' · EMA26 '+fmt(h.ema_slow)+' · MACD '+fmt(h.macd_hist)+'</p><p class="metric-line">حجم ۲۴س '+compactUsd(x.volume_24h)+' · ATR(14) یک‌ساعته '+atrPct+' · نسبت حجم '+volRatio+' · اطمینان '+confidenceText(x.confidence)+'</p><p class="metric-line">آخرین کندل بسته '+when+'</p>'+partialNote+(reasons?'<ul class="reason-list">'+reasons+'</ul>':'')+'<p class="metric-line">ترکیب امتیاز: ۲۵٪ یک‌ساعته، ۳۵٪ چهارساعته، ۴۰٪ روزانه. توصیه مالی نیست.</p></details>';
 }
 function renderHomeOpportunities(){
   const host=$("homeOpportunities");
@@ -128,7 +138,7 @@ function renderMarket(){
     const change=Number(x.change_24h),signal=x.signal||"HOLD",score=Number(x.score||0);
     const changeClass=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
     const tradable=!x.stale&&Number.isFinite(Number(x.price))&&Number(x.price)>0;
-    const staleBadge=x.stale?'<span class="stale-label">داده ذخیره‌شده · فقط مشاهده</span>':"";
+    const staleBadge=(x.stale&&('<span class="stale-label">داده ذخیره‌شده · فقط مشاهده</span>'))||'';
     const disabled=tradable?"":' disabled title="برای تمرین، قیمت تازه و معتبر لازم است"';
     const tradeActions=isPaperMode()
       ? '<div class="trade-buttons"><button data-side="buy" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین خرید</button><button data-side="sell" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین فروش</button></div>'
