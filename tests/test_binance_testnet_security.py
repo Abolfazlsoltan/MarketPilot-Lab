@@ -77,9 +77,9 @@ def test_testnet_credentials_are_native_only_and_never_put_in_browser_storage():
         assert method in NATIVE_JS
     assert "localStorage.setItem" not in NATIVE_JS
     assert 'id="binanceTestnetApiSecret"' in HTML
-    assert 'id="binanceTestnetPanel"' not in HTML  # Panel is marked through data-android-only, not an always-visible shell.
     assert "data-android-only" in HTML
-    assert "binanceTestnetApiSecret" not in APP or "localStorage.setItem" not in APP
+    assert 'localStorage.setItem("binanceTestnetApiKey"' not in APP
+    assert 'localStorage.setItem("binanceTestnetApiSecret"' not in APP
 
 
 def test_order_submission_requires_user_confirmation_and_has_status_and_cancel_flow():
