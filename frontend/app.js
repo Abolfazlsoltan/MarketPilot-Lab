@@ -650,7 +650,7 @@ function updateBinanceTestnetControls(connected){
  $("disconnectBinanceTestnetBtn").hidden=!connected;
  $("placeBinanceTestnetOrderBtn").disabled=!connected;
  $("queryBinanceTestnetOrderBtn").disabled=!connected;
- $("cancelBinanceTestnetOrderBtn").disabled=!connected;
+ $("cancelBinanceTestnetOrderBtn").disabled=true;
 }
 function renderBinanceTestnetBalances(result){
  const host=$("binanceTestnetBalances");
@@ -715,7 +715,7 @@ async function refreshBinanceTestnetAccount(){
   setBinanceTestnetStatus("حساب آزمایشی متصل است؛ موجودی مجازی دریافت شد · "+updated,"success");
  }catch(error){
   $("binanceTestnetBalances").replaceChildren();$("binanceTestnetBalances").hidden=true;
-  updateBinanceTestnetControls(false);
+  updateBinanceTestnetControls(true);
   setBinanceTestnetStatus(String(error?.message||"دریافت حساب آزمایشی ناموفق بود."),"error");
  }finally{if(button){button.disabled=false;button.textContent="به‌روزرسانی موجودی آزمایشی";}}
 }
