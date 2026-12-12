@@ -209,3 +209,46 @@ test("protective exits reject expired WebSocket quotes even if the cached row is
   assert.equal(result.actions.length, 0);
   assert.equal(result.status, "insufficient_data");
 });
+
+
+test("refuses a new automatic buy when the WebSocket quote has expired", () => {
+  const now = Date.now();
+  const expired = {
+    ...row("BTC/USDT", "BUY", 3),
+    bid: 119,
+    ask: 120,
+    tickerSource: "binance-websocket",
+    tickerUpdatedAt: now - 16000
+  };
+  const result = pilot.evaluateCycle({
+    rows: [expired], positions: {}, cash: 1000, equity: 1000
+  });
+  assert.equal(result.actions.length, 0);
+  assert.equal(result.status, "no_action");
+  assert.ok(Number.isNaN(pilot.executionReferencePrice(expired, "BUY", now)));
+});
+
+test("allowEntries false permits protective exits but blocks new positions for the same cycle", () => {
+  const now = Date.now();
+  const result = pilot.evaluateCycle({
+    rows: [
+      {
+        ...row("BTC/USDT", "HOLD"),
+        price: 96, bid: 95.9, ask: 96.1, stale: true,
+        tickerSource: "binance-websocket", tickerUpdatedAt: now
+      },
+      {
+        ...row("ETH/USDT", "BUY", 4),
+        price: 200, bid: 199.9, ask: 200.1,
+        tickerSource: "binance-websocket", tickerUpdatedAt: now
+      }
+    ],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 696,
+    allowEntries: false,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06, slippageRate: 0.0005 }
+  });
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].side, "SELL");
+  assert.equal(result.actions[0].exitReason, "stop_loss");
+});
