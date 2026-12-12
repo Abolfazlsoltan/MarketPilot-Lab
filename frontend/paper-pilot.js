@@ -62,7 +62,7 @@
       return { actions, status: "blocked", reason: "موجودی یا ارزش حساب معتبر نیست.", notes };
     }
 
-    const freshPriceRows = new Map(rows.filter(freshExecutionPrice).map((row) => [row.symbol, row]));
+    const freshPriceRows = new Map(rows.filter((row) => freshExecutionPrice(row)).map((row) => [row.symbol, row]));
     const freshRows = new Map(rows.filter(decisionReady).map((row) => [row.symbol, row]));
     const hasOpenPositionQuote = Object.keys(positions).some((symbol) =>
       freshPriceRows.has(symbol) &&
