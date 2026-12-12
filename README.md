@@ -15,6 +15,20 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 
 Signals and backtests are educational tools, not investment recommendations or predictions. The Android app is paper-only; no real exchange orders or payments are implemented.
 
+## Secure sign-in and first-run setup
+
+The first-run screen supports email/password registration, email/password sign-in, password recovery and Google OAuth through Supabase Auth. It also offers a clearly separated local-only guest mode for testing. The UI does not claim that cloud sign-in is ready until a Supabase project URL and public publishable/anon key are configured.
+
+1. Create your own Supabase project at https://supabase.com/dashboard.
+2. In Authentication → URL Configuration, set the production Site URL and allow the web redirect URL. Add `com.marketpilot.lab://auth/callback` to the Redirect URLs list for the Android OAuth callback.
+3. In Authentication → Providers → Google, enable Google and add the OAuth Client ID and Client Secret created in Google Cloud. Google must allow the Supabase callback URL shown by the provider setup.
+4. In MarketPilot's sign-in screen choose **Set up sign-in**, then enter the Supabase Project URL and the public Publishable/anon key. Never enter a Service Role key in the app.
+5. Email sign-up uses Supabase's confirmation email settings. Password recovery uses the email recovery flow. Configure the email templates and redirect allowlist before production use.
+
+Google OAuth opens the system browser in Android and returns through the registered custom URL scheme. The returned authorization code is exchanged by Supabase Auth (PKCE). Browser and Windows builds use the web redirect URL.
+
+**Important data boundary:** Supabase currently authenticates users; MarketPilot's practice portfolio and settings remain locally stored on each device, separated by signed-in user. They are not yet cloud-synchronized and this auth setup does not create a cloud database, server-side user profile, or shared multi-device wallet. Local guest mode is also device-only.
+
 ## Run on Windows
 
 Install Python 3.11 or newer, then double-click **run_windows.bat**. The launcher selects an installed Python 3 version, validates the virtual environment, checks port 8000, and waits for the application's health endpoint before opening the browser.

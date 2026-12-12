@@ -12,16 +12,56 @@
   <title>MarketPilot</title>
 </head>
 <body>
+  <section id="authGate" class="auth-gate" aria-labelledby="authTitle">
+    <div class="auth-shell">
+      <div class="auth-brand"><img src="/static/icon.svg" alt="" class="auth-brand-icon"><span><b>MarketPilot</b><small>پلتفرم مدیریت بازار</small></span></div>
+      <div class="auth-card">
+        <p class="eyebrow">حساب کاربری</p><h1 id="authTitle">خوش آمدی</h1>
+        <p class="auth-subtitle">برای ادامه وارد حساب شو یا حساب جدید بساز.</p>
+        <div id="authConfigNotice" class="auth-config-notice" hidden><b>ورود امن هنوز راه‌اندازی نشده است.</b><span>اتصال پروژه احراز هویت را یک‌بار تنظیم کن تا ورود ایمیل و Google فعال شود.</span><button id="openAuthConfigBtn" class="btn secondary full-width" type="button">راه‌اندازی ورود</button></div>
+        <div class="auth-tabs" role="tablist" aria-label="نوع ورود"><button type="button" class="auth-tab active" data-auth-mode="signin" aria-selected="true">ورود</button><button type="button" class="auth-tab" data-auth-mode="signup" aria-selected="false">ثبت‌نام</button></div>
+        <form id="authForm" class="auth-form">
+          <label id="authNameField" hidden>نام نمایشی<input id="authName" type="text" maxlength="48" autocomplete="name" placeholder="نام شما"></label>
+          <label>ایمیل<input id="authEmail" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required></label>
+          <label>رمز عبور<input id="authPassword" type="password" minlength="8" autocomplete="current-password" placeholder="حداقل ۸ نویسه" required></label>
+          <button id="authSubmit" class="btn primary full-width" type="submit" disabled>ورود به حساب</button>
+        </form>
+        <button id="googleAuthBtn" class="google-auth-btn full-width" type="button" disabled><span class="google-g">G</span> ادامه با Google</button>
+        <button id="forgotPasswordBtn" class="auth-link" type="button" disabled>بازیابی رمز عبور</button>
+        <p id="authFeedback" class="auth-feedback" role="status" aria-live="polite"></p>
+        <div class="auth-divider"><span>یا</span></div>
+        <button id="guestAccessBtn" class="btn ghost full-width" type="button">ادامه با حساب محلی آزمایشی</button>
+        <p class="auth-legal">حساب محلی فقط روی همین دستگاه ذخیره می‌شود. برای ورود آنلاین و Google باید سرویس احراز هویت پیکربندی شود.</p>
+      </div>
+      <div class="auth-footer">حساب‌های مالی فقط از مسیر رسمی و با رضایت جداگانه متصل می‌شوند.</div>
+    </div>
+  </section>
+
+  <div id="applicationShell" hidden>
   <header class="app-bar">
     <a class="brand" href="#home" aria-label="MarketPilot">
-      <span class="brand-mark">M</span>
+      <img class="brand-mark" src="/static/icon.svg" alt="">
       <span class="brand-copy"><b>MarketPilot</b><small>تحلیل‌گر بازار</small></span>
     </a>
     <div class="top-status"><span class="live-dot"></span><span id="scanStatus">در انتظار داده بازار</span></div>
-    <button id="accountBtn" class="avatar" type="button" aria-label="ویرایش پروفایل">م</button>
+    <div class="app-bar-actions"><button id="pageHelpBtn" class="help-icon-button" type="button" aria-label="راهنمای این صفحه">?</button><button id="accountBtn" class="avatar" type="button" aria-label="پروفایل">م</button><button id="signOutBtn" class="sign-out-mini" type="button">خروج</button></div>
   </header>
 
+  <div class="workspace-layout">
+    <aside class="app-sidebar" aria-label="منوی اصلی">
+      <p class="sidebar-label">فضای کاری</p>
+      <button type="button" class="nav-item active" data-tab="home"><svg><use href="/static/ui-icons.svg#home"/></svg><span>داشبورد</span></button>
+      <button type="button" class="nav-item" data-tab="markets"><svg><use href="/static/ui-icons.svg#chart"/></svg><span>بازار و تحلیل</span></button>
+      <button type="button" class="nav-item" data-tab="portfolio" data-paper-only hidden><svg><use href="/static/ui-icons.svg#wallet"/></svg><span>پرتفوی</span></button>
+      <button type="button" class="nav-item" data-tab="assistant"><svg><use href="/static/ui-icons.svg#automation"/></svg><span>مدیریت خودکار</span></button>
+      <p class="sidebar-label sidebar-label-secondary">حساب و تنظیمات</p>
+      <button type="button" class="nav-item" data-tab="connections"><svg><use href="/static/ui-icons.svg#link"/></svg><span>اتصال سرویس‌ها</span></button>
+      <button type="button" class="nav-item" data-tab="settings"><svg><use href="/static/ui-icons.svg#settings"/></svg><span>تنظیمات</span></button>
+      <div class="sidebar-account"><span class="profile-avatar">م</span><span><b id="sidebarAccountName">حساب محلی</b><small id="sidebarAccountEmail">روی این دستگاه</small></span></div>
+    </aside>
+
   <main class="app-main">
+    <section class="view active" id="view-home" data-page="home">
     <div class="mode-switch" role="group" aria-label="انتخاب حالت برنامه">
       <button id="liveModeBtn" class="mode-option" type="button" data-mode-option="live" aria-pressed="true">
         <span>بازار زنده</span><small>قیمت و تحلیل · فقط مشاهده</small>
@@ -30,7 +70,6 @@
         <span>آزمایشی</span><small>موجودی مجازی · معامله تمرینی</small>
       </button>
     </div>
-    <section class="view active" id="view-home" data-page="home">
       <div class="view-heading">
         <div><p class="eyebrow">داشبورد</p><h1>سلام، <span id="welcomeName">معامله‌گر</span></h1></div>
         <span class="mode-pill" data-paper-only hidden><span></span> حساب آزمایشی</span>
@@ -157,8 +196,9 @@
         <div class="panel-topline"><div><p class="eyebrow">توضیح ساده</p><h2>موتور چه تصمیمی گرفت؟</h2></div></div>
         <div id="pilotDecision" class="pilot-decision"><b>هنوز تحلیلی ثبت نشده است.</b><p>بعد از بررسی داده‌های بازار، نتیجه و دلیل آن اینجا به زبان ساده نوشته می‌شود.</p></div>
       </article>
-      <article class="panel">
-        <div class="panel-topline"><div><p class="eyebrow">شفافیت مالی</p><h2>راهنمای اعداد و علامت‌ها</h2></div></div>
+      <details class="advanced-tools glossary-tools">
+        <summary><span>راهنمای اعداد و علامت‌ها</span><span class="summary-hint">در صورت نیاز</span></summary>
+        <div class="panel glossary-panel">
         <div class="glossary-grid">
           <div><b>USDT / تتر</b><p>واحدی دیجیتال که قیمتش معمولاً نزدیک یک دلار آمریکا نگه داشته می‌شود؛ در این برنامه فقط واحد محاسباتی تمرین است.</p></div>
           <div><b>٪ درصد</b><p>سهم یا تغییر نسبت به یک مقدار. ۵٪ از ۱۰۰٬۰۰۰ تومان برابر ۵٬۰۰۰ تومان است.</p></div>
@@ -167,9 +207,13 @@
           <div><b>ذخیرهٔ نقدی</b><p>بخشی از موجودی که فعلاً برای خرید دارایی استفاده نمی‌شود.</p></div>
           <div><b>کارمزد</b><p>هزینهٔ فرضی هر معامله که از نتیجهٔ شبیه‌سازی کم می‌شود.</p></div>
         </div>
-      </article>
+        </div>
+      </details>
       <article class="panel"><div class="panel-topline"><div><p class="eyebrow">گزارش کامل</p><h2>دفتر تصمیم‌ها و معاملات</h2></div><span id="pilotLogCount" class="count-tag">۰ مورد</span></div><div id="pilotLog" class="pilot-log"><div class="empty-state">هنوز فعالیتی ثبت نشده است.</div></div></article>
-      <article class="notice-card assistant-privacy"><span class="notice-icon">ⓘ</span><div><b>دربارهٔ حساب و هوش مصنوعی</b><p>این نسخه موتور تحلیلی قاعده‌محور دارد، نه چت‌بات زبانی؛ تصمیم‌ها را از داده‌های عمومی و قواعد مشخص می‌سازد. اطلاعات حساب روی همین دستگاه ذخیره می‌شود. حساب بانکی، کارت، واریز واقعی، برداشت واقعی یا اتصال صرافی در این نسخه وجود ندارد. این محیط برای آموزش و آزمایش است و سود آینده را پیش‌بینی یا تضمین نمی‌کند.</p></div></article>
+      <details class="advanced-tools assistant-privacy">
+        <summary><span>درباره داده‌ها و نحوه کار مدیر خودکار</span><span class="summary-hint">اطلاعات</span></summary>
+        <div class="panel"><p class="muted small">مدیر خودکار از قواعد مشخص و داده‌های عمومی بازار استفاده می‌کند؛ چت‌بات نیست. حساب تمرینی روی همین دستگاه نگهداری می‌شود و این قابلیت به‌تنهایی سفارش واقعی یا سود تضمین‌شده ایجاد نمی‌کند.</p></div>
+      </details>
     </section>
 
     <section class="view" id="view-portfolio" data-page="portfolio" data-paper-only hidden>
@@ -197,37 +241,9 @@
       </article>
     </section>
 
-    <section class="view" id="view-settings" data-page="settings">
-      <div class="view-heading"><div><p class="eyebrow">شخصی‌سازی</p><h1>تنظیمات</h1></div></div>
-
-      <article class="panel settings-card">
-        <div class="panel-topline"><div><p class="eyebrow">حساب محلی</p><h2>پروفایل</h2></div><span class="settings-icon">◉</span></div>
-        <div class="profile-row"><div class="profile-avatar">م</div><div class="profile-copy"><b id="accountName">معامله‌گر مهمان</b><small id="accountEmail">پروفایل محلی</small></div><button id="editProfileBtn" class="btn secondary" type="button">ویرایش</button></div>
-      </article>
-
-      <article class="panel settings-card" data-paper-only hidden>
-        <div class="panel-topline"><div><p class="eyebrow">سرمایه تمرینی</p><h2>دفتر مالی حساب تمرینی</h2></div><span class="settings-icon">＄</span></div>
-        <p class="muted small">این دفتر فقط گردش فرضی حساب را ثبت می‌کند. به کارت بانکی، شبا، درگاه پرداخت یا بانک متصل نیست و هیچ انتقال واقعی انجام نمی‌دهد.</p>
-        <div class="settings-actions">
-          <button id="capitalBtn" class="btn primary" type="button">تنظیم سرمایه آغازین</button>
-          <button id="depositBtn" class="btn secondary" type="button">ثبت شارژ مجازی</button>
-          <button id="withdrawBtn" class="btn secondary" type="button">ثبت برداشت مجازی</button>
-          <button id="resetBtn" class="btn danger-quiet" type="button">شروع دوباره حساب</button>
-        </div>
-      </article>
-
-      <section class="update-card panel" id="updateCard" hidden aria-labelledby="updateTitle">
-        <div class="panel-topline"><div><p class="eyebrow">نسخه برنامه</p><h2 id="updateTitle">به‌روزرسانی MarketPilot</h2></div><span class="settings-icon">↻</span></div>
-        <p id="updateStatus" class="muted small">وضعیت نسخه هنوز بررسی نشده است.</p>
-        <p id="updateNotes" class="update-notes" hidden></p>
-        <small class="muted">نسخه نصب‌شده: <b id="currentVersion">—</b></small>
-        <div class="settings-actions update-actions">
-          <button id="updateBtn" class="btn secondary" type="button">بررسی نسخه جدید</button>
-          <button id="installUpdateBtn" class="btn primary" type="button" hidden>دریافت و نصب نسخه جدید</button>
-        </div>
-      </section>
-
-      <article class="panel settings-card connection-center" id="connectionCenter">
+    <section class="view" id="view-connections" data-page="connections">
+      <div class="view-heading"><div><p class="eyebrow">حساب‌های متصل</p><h1>اتصال سرویس‌ها</h1><p class="muted small">حساب‌های صرافی و بانکی را از مسیر رسمی متصل کن.</p></div></div>
+            <article class="panel settings-card connection-center" id="connectionCenter">
         <div class="panel-topline"><div><p class="eyebrow">اتصال‌ها و امنیت</p><h2>وضعیت سرویس‌ها</h2></div><span class="settings-icon">⌁</span></div>
         <div class="connection-list">
           <div class="connection-row">
@@ -279,6 +295,40 @@
         <p class="muted small connection-note">در اندروید، اتصال اختیاری فقط‌خواندنی با Android Keystore محافظت می‌شود و کلیدها به سرور MarketPilot ارسال نمی‌شوند. این امکان در نسخه وب فعال نیست. کلید API را در گفت‌وگو، GitHub یا LocalStorage وارد نکن.</p>
         <button id="connectionGuideBtn" class="btn secondary full-width" type="button">راهنمای اتصال امن و محدودیت‌ها</button>
       </article>
+    </section>
+
+    <section class="view" id="view-settings" data-page="settings">
+      <div class="view-heading"><div><p class="eyebrow">شخصی‌سازی</p><h1>تنظیمات</h1></div></div>
+
+      <article class="panel settings-card">
+        <div class="panel-topline"><div><p class="eyebrow">حساب کاربری</p><h2>پروفایل</h2></div><span class="settings-icon">◉</span></div>
+        <div class="profile-row"><div class="profile-avatar">م</div><div class="profile-copy"><b id="accountName">حساب محلی</b><small id="accountEmail">روی همین دستگاه</small></div><button id="editProfileBtn" class="btn secondary" type="button">ویرایش نام</button></div>
+        <div class="settings-actions account-settings-actions"><button id="authManageBtn" class="btn secondary" type="button">تنظیم ورود و Google</button><button id="signOutSettingsBtn" class="btn danger-quiet" type="button">خروج از حساب</button></div>
+      </article>
+
+      <article class="panel settings-card" data-paper-only hidden>
+        <div class="panel-topline"><div><p class="eyebrow">سرمایه تمرینی</p><h2>دفتر مالی حساب تمرینی</h2></div><span class="settings-icon">＄</span></div>
+        <p class="muted small">این دفتر فقط گردش فرضی حساب را ثبت می‌کند. به کارت بانکی، شبا، درگاه پرداخت یا بانک متصل نیست و هیچ انتقال واقعی انجام نمی‌دهد.</p>
+        <div class="settings-actions">
+          <button id="capitalBtn" class="btn primary" type="button">تنظیم سرمایه آغازین</button>
+          <button id="depositBtn" class="btn secondary" type="button">ثبت شارژ مجازی</button>
+          <button id="withdrawBtn" class="btn secondary" type="button">ثبت برداشت مجازی</button>
+          <button id="resetBtn" class="btn danger-quiet" type="button">شروع دوباره حساب</button>
+        </div>
+      </article>
+
+      <section class="update-card panel" id="updateCard" hidden aria-labelledby="updateTitle">
+        <div class="panel-topline"><div><p class="eyebrow">نسخه برنامه</p><h2 id="updateTitle">به‌روزرسانی MarketPilot</h2></div><span class="settings-icon">↻</span></div>
+        <p id="updateStatus" class="muted small">وضعیت نسخه هنوز بررسی نشده است.</p>
+        <p id="updateNotes" class="update-notes" hidden></p>
+        <small class="muted">نسخه نصب‌شده: <b id="currentVersion">—</b></small>
+        <div class="settings-actions update-actions">
+          <button id="updateBtn" class="btn secondary" type="button">بررسی نسخه جدید</button>
+          <button id="installUpdateBtn" class="btn primary" type="button" hidden>دریافت و نصب نسخه جدید</button>
+        </div>
+      </section>
+
+
 
       <article class="panel settings-card">
         <div class="panel-topline"><div><p class="eyebrow">پشتیبان اطلاعات</p><h2>ذخیره و بازیابی</h2></div><span class="settings-icon">⇧</span></div>
@@ -302,14 +352,55 @@
       <p class="app-version-note">MarketPilot · تحلیل و شبیه‌سازی، بدون اجرای خودکار معامله</p>
     </section>
   </main>
+  </div>
 
   <nav class="bottom-nav" aria-label="بخش‌های برنامه">
-    <button type="button" class="nav-item active" data-tab="home"><span class="nav-icon">⌂</span><span>خانه</span></button>
-    <button type="button" class="nav-item" data-tab="markets"><span class="nav-icon">⌁</span><span>تحلیل</span></button>
-    <button type="button" class="nav-item" data-tab="assistant"><span class="nav-icon">✦</span><span>مدیر خودکار</span></button>
-    <button type="button" class="nav-item" data-tab="portfolio" data-paper-only hidden><span class="nav-icon">◫</span><span>پرتفوی</span></button>
-    <button type="button" class="nav-item" data-tab="settings"><span class="nav-icon">⚙</span><span>تنظیمات</span></button>
+    <button type="button" class="nav-item active" data-tab="home"><svg><use href="/static/ui-icons.svg#home"/></svg><span>خانه</span></button>
+    <button type="button" class="nav-item" data-tab="markets"><svg><use href="/static/ui-icons.svg#chart"/></svg><span>بازار</span></button>
+    <button type="button" class="nav-item" data-tab="portfolio" data-paper-only hidden><svg><use href="/static/ui-icons.svg#wallet"/></svg><span>پرتفوی</span></button>
+    <button type="button" class="nav-item" data-tab="assistant"><svg><use href="/static/ui-icons.svg#automation"/></svg><span>خودکار</span></button>
+    <button type="button" class="nav-item" data-tab="connections"><svg><use href="/static/ui-icons.svg#link"/></svg><span>اتصال‌ها</span></button>
+    <button type="button" class="nav-item" data-tab="settings"><svg><use href="/static/ui-icons.svg#settings"/></svg><span>تنظیمات</span></button>
   </nav>
+  </div>
+
+  <section id="onboardingOverlay" class="onboarding-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="onboardingTitle">
+    <div class="onboarding-card">
+      <div class="onboarding-progress"><span id="onboardingProgress"></span></div>
+      <div class="onboarding-step-label"><span id="onboardingStepNumber">گام ۱ از ۳</span><button id="skipOnboardingBtn" type="button" class="auth-link">فعلاً رد می‌کنم</button></div>
+      <div id="onboardingPanel"><p class="eyebrow">راه‌اندازی اولیه</p><h2 id="onboardingTitle">به MarketPilot خوش آمدی</h2><p id="onboardingDescription">محیط کارت را در چند قدم کوتاه آماده کن.</p><div id="onboardingContent"></div></div>
+      <div class="onboarding-actions"><button id="onboardingBackBtn" class="btn secondary" type="button" hidden>بازگشت</button><button id="onboardingNextBtn" class="btn primary" type="button">ادامه</button></div>
+    </div>
+  </section>
+
+  <dialog id="pageHelpDialog" class="modal auth-config-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">راهنمای MarketPilot</p><h3 id="pageHelpTitle">راهنمای این صفحه</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p id="pageHelpText" class="helper"></p>
+      <div class="modal-actions"><button value="cancel" class="btn primary">متوجه شدم</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="passwordRecoveryDialog" class="modal auth-config-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">امنیت حساب</p><h3>ساخت رمز عبور جدید</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <label>رمز عبور جدید<input id="recoveryNewPassword" type="password" minlength="8" autocomplete="new-password" placeholder="حداقل ۸ نویسه"></label>
+      <p id="recoveryFeedback" class="auth-feedback" role="status" aria-live="polite"></p>
+      <div class="modal-actions"><button id="saveRecoveredPasswordBtn" type="button" class="btn primary">ذخیره رمز جدید</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="authConfigDialog" class="modal auth-config-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">ورود امن</p><h3>اتصال Supabase Auth</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p class="helper">Project URL و کلید عمومی Publishable/anon را از پنل پروژه وارد کن. Service Role Key را هرگز اینجا وارد نکن.</p>
+      <label>Project URL<input id="supabaseProjectUrl" type="url" autocomplete="url" placeholder="https://project-id.supabase.co"></label>
+      <label>Publishable / anon key<input id="supabasePublishableKey" type="password" autocomplete="off" spellcheck="false" placeholder="sb_publishable_..."></label>
+      <p class="helper">برای Google، Provider و آدرس بازگشت را در پنل Google و Supabase نیز فعال کن.</p>
+      <p id="authConfigFeedback" class="auth-feedback" role="status" aria-live="polite"></p>
+      <div class="modal-actions"><button id="saveAuthConfigBtn" type="button" class="btn primary">ذخیره تنظیمات</button><button value="cancel" class="btn secondary">انصراف</button></div>
+    </form>
+  </dialog>
 
   <dialog id="tradeDialog" class="modal" data-paper-only hidden>
     <form method="dialog">
@@ -396,6 +487,9 @@
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/static/auth-config.js"></script>
+  <script src="/static/auth.js"></script>
   <script src="/static/market-math.js"></script>
   <script src="/static/market-cache.js"></script>
   <script src="/static/market-security.js"></script>

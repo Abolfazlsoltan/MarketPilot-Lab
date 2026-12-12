@@ -1,4 +1,5 @@
 import { registerPlugin } from '@capacitor/core';
+import { App } from '@capacitor/app';
 
 const NativeUpdater = registerPlugin('MarketPilotUpdater');
 const byId = (id) => document.getElementById(id);
@@ -22,6 +23,19 @@ if (isAndroidNative()) {
   window.MarketPilotExternal = Object.freeze({
     openUrl: (url) => NativeUpdater.openExternalUrl({ url }),
   });
+  App.addListener('appUrlOpen', ({ url }) => {
+    if (typeof url === 'string' && url.startsWith('com.marketpilot.lab://auth/callback')) {
+      window.MarketPilotPendingAuthUrl = url;
+      window.dispatchEvent(new CustomEvent('marketpilot-auth-url', { detail: url }));
+    }
+  });
+  App.getLaunchUrl().then((launch) => {
+    const url = launch && launch.url;
+    if (typeof url === 'string' && url.startsWith('com.marketpilot.lab://auth/callback')) {
+      window.MarketPilotPendingAuthUrl = url;
+      window.dispatchEvent(new CustomEvent('marketpilot-auth-url', { detail: url }));
+    }
+  }).catch(() => {});
   window.dispatchEvent(new Event('marketpilot-exchange-ready'));
 }
 
