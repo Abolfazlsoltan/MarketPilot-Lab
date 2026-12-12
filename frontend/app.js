@@ -638,6 +638,7 @@ async function disconnectBinanceAccount(){
  finally{button.disabled=false;}
 }
 
+let binanceTestnetOpenOrder=false;
 function setBinanceTestnetStatus(message,tone="neutral"){
  const node=$("binanceTestnetStatus");
  if(!node)return;
@@ -650,7 +651,7 @@ function updateBinanceTestnetControls(connected){
  $("disconnectBinanceTestnetBtn").hidden=!connected;
  $("placeBinanceTestnetOrderBtn").disabled=!connected;
  $("queryBinanceTestnetOrderBtn").disabled=!connected;
- $("cancelBinanceTestnetOrderBtn").disabled=true;
+ $("cancelBinanceTestnetOrderBtn").disabled=!connected||!binanceTestnetOpenOrder;
 }
 function renderBinanceTestnetBalances(result){
  const host=$("binanceTestnetBalances");
@@ -696,6 +697,7 @@ function renderBinanceTestnetOrder(order){
   " · شناسه: "+String(order.orderId||"—")+
   (time!=="—"?" · "+time:"");
  const open=order.status==="NEW"||order.status==="PARTIALLY_FILLED";
+ binanceTestnetOpenOrder=open;
  $("cancelBinanceTestnetOrderBtn").disabled=!open;
  $("queryBinanceTestnetOrderBtn").disabled=false;
  return open;
@@ -766,6 +768,7 @@ async function disconnectBinanceTestnet(){
   await exchange.clearCredentials();
   $("binanceTestnetBalances").replaceChildren();$("binanceTestnetBalances").hidden=true;
   $("binanceTestnetOrderId").value="";
+  binanceTestnetOpenOrder=false;
   $("binanceTestnetLastOrder").textContent="اتصال آزمایشی حذف شد. سفارش‌های Testnet در سرور صرافی باقی می‌مانند.";
   updateBinanceTestnetControls(false);
   setBinanceTestnetStatus("کلید Testnet از این دستگاه حذف شد؛ سفارش‌های قبلی در حساب آزمایشی صرافی باقی می‌مانند.","success");
