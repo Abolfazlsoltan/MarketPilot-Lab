@@ -248,7 +248,7 @@ function executePilotAction(action){
  logPilot({type:"trade",side,symbol,amount,price,fee,score:action.score,title:side==="BUY"?"خرید آزمایشی خودکار":"فروش آزمایشی خودکار",text:action.reason||"ثبت طبق قواعد موتور محلی."});
  return true;
 }
-function runPilotCycle(silent=true,options={})
+function runPilotCycle(silent=true,options={}){
  if(!isPaperMode()){if(!silent)notify("ابتدا حالت آزمایشی را فعال کن.");return false;}
  if(state.pilotCycleBusy)return false;
  if(!window.PaperPilot){$("pilotMessage").textContent="موتور تصمیم‌گیری محلی بارگذاری نشد.";return false;}
