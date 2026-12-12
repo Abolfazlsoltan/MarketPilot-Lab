@@ -574,8 +574,9 @@ function cloudBackupError(error){
  return "ارتباط با فضای ابری ناموفق بود. اتصال و تنظیمات Supabase را بررسی کن.";
 }
 function setCloudBackupBusy(busy){
- ["cloudBackupSaveBtn","cloudBackupRestoreBtn"].forEach(id=>{const button=$(id);if(button)button.disabled=Boolean(busy)||!Boolean(window.MarketPilotAuthState?.authenticated&&window.MarketPilotAuth?.getClient?.());});
- if(!busy)updateCloudBackupUi();
+ const authState=window.MarketPilotAuthState||{};
+ const available=Boolean(authState.authenticated&&!authState.guest&&window.MarketPilotAuth?.getClient?.());
+ ["cloudBackupSaveBtn","cloudBackupRestoreBtn"].forEach(id=>{const button=$(id);if(button)button.disabled=Boolean(busy)||!available;});
 }
 async function saveCloudBackup(){
  try{
@@ -588,6 +589,10 @@ async function saveCloudBackup(){
   if(confirmation===null)return;
   if(password!==confirmation)throw new Error("عبارت‌های عبور یکسان نیستند.");
   setCloudBackupBusy(true);
+  setCloudBackupStatus("در حال بررسی نسخه پشتیبان قبلی…");
+  const {data:previous,error:readError}=await client.from(CLOUD_BACKUP_TABLE).select("updated_at").eq("user_id",user.id).maybeSingle();
+  if(readError)throw readError;
+  if(previous&&!confirm("نسخه پشتیبان قبلی این حساب با نسخه جدید جایگزین می‌شود. ادامه می‌دهی؟"))return;
   setCloudBackupStatus("در حال رمزگذاری و ذخیره نسخه پشتیبان…");
   const envelope=await MarketSecurity.encrypt({app:"MarketPilot Lab",backup_version:1,exported_at:new Date().toISOString(),data:book},password);
   const {error}=await client.from(CLOUD_BACKUP_TABLE).upsert({
