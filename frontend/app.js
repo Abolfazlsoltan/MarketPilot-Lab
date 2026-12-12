@@ -373,13 +373,13 @@ function renderMarket(){
     if(x.error)return '<article class="market-item"><div class="market-asset"><span class="coin-mark">!</span><div><b>'+esc(x.symbol)+'</b><small class="negative">'+esc(x.error)+'</small></div></div></article>';
     const change=Number(x.change_24h),signal=x.signal||"HOLD",score=Number(x.score||0);
     const changeClass=Number.isFinite(change)?(change>=0?"positive":"negative"):"";
-    const tradable=!x.stale&&Number.isFinite(Number(x.price))&&Number(x.price)>0;
-    const staleBadge=(x.stale&&('<span class="stale-label">داده ذخیره‌شده · فقط مشاهده</span>'))||'';
-    const disabled=tradable?"":' disabled title="برای تمرین، قیمت تازه و معتبر لازم است"';
+    const quoteFresh=isFreshStreamQuote(x);
+    const quoteLine=quoteFresh?'<small class="market-quotes">بهترین خرید: $'+priceText(x.bid)+' · بهترین فروش: $'+priceText(x.ask)+'</small>':'<small class="market-quotes muted">در انتظار مظنهٔ لحظه‌ای</small>';
+    const disabled=quoteFresh?"":' disabled title="برای سفارش تمرینی، مظنهٔ خرید/فروش لحظه‌ای لازم است'
     const tradeActions=isPaperMode()
       ? '<div class="trade-buttons"><button data-side="buy" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین خرید</button><button data-side="sell" data-symbol="'+esc(x.symbol)+'"'+disabled+'>تمرین فروش</button></div>'
       : '<div class="market-readonly">بازار زنده · فقط مشاهده</div>';
-    return '<article class="market-item"><div class="market-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>RSI یک‌ساعته: '+(x.rsi??"—")+' · امتیاز '+(score>0?"+":"")+fa(score)+' '+staleBadge+'</small></div></div><div class="market-price"><b>$'+priceText(x.price)+'</b><small class="'+changeClass+'">'+changeText(x.change_24h)+'</small></div><div class="market-bottom"><div class="market-analysis"><span class="signal '+esc(signal)+'">'+signalText(signal)+'</span>'+tfChips(x)+'</div>'+tradeActions+'</div>'+detailBlock(x)+'</article>';
+    return '<article class="market-item"><div class="market-asset"><span class="coin-mark">'+esc(x.symbol.split("/")[0].slice(0,4))+'</span><div><b>'+esc(x.symbol)+'</b><small>RSI یک‌ساعته: '+(x.rsi??"—")+' · امتیاز '+(score>0?"+":"")+fa(score)+' '+staleBadge+'</small></div></div><div class="market-price"><b>$'+priceText(x.price)+'</b><small class="'+changeClass+'">'+changeText(x.change_24h)+'</small>'+quoteLine+'</div><div class="market-bottom"><div class="market-analysis"><span class="signal '+esc(signal)+'">'+signalText(signal)+'</span>'+tfChips(x)+'</div>'+tradeActions+'</div>'+detailBlock(x)+'</article>';
   }).join(""):'<div class="empty-state"><svg class="empty-illustration"><use href="/static/ui-illustrations.svg#market-empty"/></svg><b>موردی پیدا نشد</b><small>عبارت جست‌وجو را تغییر بده یا بازار را دوباره اسکن کن.</small></div>';
   host.querySelectorAll("[data-side]").forEach(button=>{
     if(!button.disabled)button.addEventListener("click",()=>openTrade(button.dataset.side,button.dataset.symbol));
