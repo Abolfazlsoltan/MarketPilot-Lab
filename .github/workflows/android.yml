@@ -56,6 +56,7 @@ jobs:
           node --check frontend/market-security.js
           node --check frontend/market-mode.js
           node --check frontend/paper-pilot.js
+          node --check frontend/market-stream.js
           node --check frontend/market-assistant.js
           node --check frontend/update.native.js
           node --check frontend/sw.js
