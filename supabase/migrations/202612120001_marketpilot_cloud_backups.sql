@@ -1,4 +1,5 @@
 -- MarketPilot encrypted, per-user practice-book backups.
+-- Encrypted backup payload only: no plaintext balances, exchange API keys, or bank data.
 -- The client encrypts the payload with AES-256-GCM before it reaches Supabase.
 create table if not exists public.marketpilot_cloud_backups (
   user_id uuid primary key references auth.users (id) on delete cascade,
