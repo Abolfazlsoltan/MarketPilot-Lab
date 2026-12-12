@@ -700,6 +700,9 @@ public class MarketPilotUpdaterPlugin extends Plugin {
                 if (symbolInfo == null || !"TRADING".equals(symbolInfo.optString("status"))) {
                     throw new IllegalStateException("این نماد در Spot Testnet برای معامله فعال نیست.");
                 }
+                if (!"USDT".equals(symbolInfo.optString("quoteAsset", ""))) {
+                    throw new IllegalStateException("در این مرحله فقط جفت‌های دارای مظنه USDT پشتیبانی می‌شوند.");
+                }
                 validateBinanceTestnetLimitOrder(symbolInfo, quantity, price);
                 validateBinanceTestnetAvailableBalance(account, symbolInfo, side, quantity, price);
 
