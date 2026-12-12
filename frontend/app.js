@@ -248,7 +248,7 @@ function executePilotAction(action){
  logPilot({type:"trade",side,symbol,amount,price,fee,score:action.score,title:side==="BUY"?"خرید آزمایشی خودکار":"فروش آزمایشی خودکار",text:action.reason||"ثبت طبق قواعد موتور محلی."});
  return true;
 }
-function runPilotCycle(silent=true){
+function runPilotCycle(silent=true,options={})
  if(!isPaperMode()){if(!silent)notify("ابتدا حالت آزمایشی را فعال کن.");return false;}
  if(state.pilotCycleBusy)return false;
  if(!window.PaperPilot){$("pilotMessage").textContent="موتور تصمیم‌گیری محلی بارگذاری نشد.";return false;}
@@ -264,7 +264,8 @@ function runPilotCycle(silent=true){
   }
   const result=window.PaperPilot.evaluateCycle({
    rows:state.rows,positions:book.positions,cash:book.cash,equity:m.equity,
-   settings:{...book.pilotSettings,feeRate:PAPER_FEE_RATE,slippageRate:0.0005,minimumOrderUsdt:10,maxPositions:3}
+   settings:{...book.pilotSettings,feeRate:PAPER_FEE_RATE,slippageRate:PAPER_SLIPPAGE_RATE,minimumOrderUsdt:10,maxPositions:3},
+   allowEntries:options.allowEntries!==false
   });
   let completed=0;for(const action of result.actions){if(executePilotAction(action))completed++;}
   const title=completed?"تصمیم و معاملهٔ آزمایشی ثبت شد":result.status==="insufficient_data"?"دادهٔ کافی نیست":"بدون معامله";
@@ -386,9 +387,47 @@ function renderMarket(){
   });
 }
 function drawChart(candles){const host=$("priceChart");const rows=window.MarketMath?MarketMath.cleanCandles(candles):(Array.isArray(candles)?candles:[]);if(!window.LightweightCharts||rows.length<2){if(state.chart){state.chart.remove();state.chart=null;}host.innerHTML='<div class="chart-placeholder">نمودار پس از دریافت کندل معتبر نمایش داده می‌شود.</div>';return;}host.innerHTML="";if(state.chartObserver){state.chartObserver.disconnect();state.chartObserver=null;}if(state.chart){state.chart.remove();state.chart=null;}const height=host.clientHeight||178;try{state.chart=LightweightCharts.createChart(host,{width:host.clientWidth||320,height:height,layout:{background:{color:"transparent"},textColor:"#91a4ba"},grid:{vertLines:{color:"#1b2b3e"},horzLines:{color:"#1b2b3e"}},rightPriceScale:{borderColor:"#26394e"},timeScale:{borderColor:"#26394e",timeVisible:true}});const series=state.chart.addCandlestickSeries({upColor:"#47d6a0",downColor:"#ff7184",borderVisible:false,wickUpColor:"#47d6a0",wickDownColor:"#ff7184"});const data=[];let last=0;for(const c of rows){const time=Math.floor(Number(c[0])/1000);if(!Number.isFinite(time)||time<=last)continue;last=time;data.push({time:time,open:Number(c[1]),high:Number(c[2]),low:Number(c[3]),close:Number(c[4])});}if(data.length<2)throw new Error("short");series.setData(data);state.chart.timeScale().fitContent();if(window.ResizeObserver){state.chartObserver=new ResizeObserver(()=>{if(state.chart)state.chart.applyOptions({width:host.clientWidth,height:host.clientHeight||178});});state.chartObserver.observe(host);}}catch(error){if(state.chart){state.chart.remove();state.chart=null;}host.innerHTML='<div class="chart-placeholder">نمودار این داده قابل رسم نیست.</div>';console.warn("chart",error);}}
-function openTrade(side,symbol){if(!isPaperMode()){notify("برای معامله شبیه‌سازی‌شده، حالت آزمایشی را فعال کن.");return;}const row=state.rows.find(x=>x.symbol===symbol);if(!row||row.error||row.stale||!Number.isFinite(Number(row.price))||Number(row.price)<=0){notify("برای شروع تمرین، قیمت تازه و معتبر لازم است.");return;}state.trade={side,symbol};$("dialogTitle").textContent=(side==="buy"?"خرید آزمایشی ":"فروش آزمایشی ")+symbol;$("tradePrice").value=row.price;$("tradeAmount").value="";estimate();$("tradeDialog").showModal();}
-function estimate(){const gross=Number($("tradePrice").value)*Number($("tradeAmount").value),fee=gross*PAPER_FEE_RATE;$("tradeEstimate").textContent="ارزش سفارش: $"+money(gross)+" · کارمزد تخمینی ۰٫۱٪: $"+money(fee);}
-function executeTrade(){if(!isPaperMode()){notify("حالت بازار زنده فقط برای مشاهده است.");return;}if(!state.trade)return;const {side,symbol}=state.trade,price=Number($("tradePrice").value),amount=Number($("tradeAmount").value);if(!Number.isFinite(price)||!Number.isFinite(amount)||price<=0||amount<=0){notify("قیمت و مقدار باید بزرگ‌تر از صفر باشند.");return;}const total=price*amount,fee=total*PAPER_FEE_RATE;let p=book.positions[symbol];if(side==="buy"){const debit=total+fee;if(debit>book.cash){notify("با احتساب کارمزد ۰٫۱٪، موجودی مجازی کافی نیست.");return;}if(!p)p=book.positions[symbol]={amount:0,avgPrice:0,lastPrice:price};const n=p.amount+amount;p.avgPrice=(p.avgPrice*p.amount+debit)/n;p.amount=n;p.lastPrice=price;book.cash-=debit;}else{if(!p||amount>p.amount+1e-10){notify("مقدار دارایی برای فروش کافی نیست.");return;}const pnl=(total-fee)-p.avgPrice*amount;book.closedTrades.push({symbol,pnl,amount,price,fee,time:new Date().toISOString()});p.amount-=amount;p.lastPrice=price;book.cash+=total-fee;if(p.amount<1e-10)delete book.positions[symbol];}book.history.push({side,symbol,price,amount,fee,time:new Date().toISOString()});book.history=book.history.slice(-200);book.closedTrades=book.closedTrades.slice(-500);save();renderPortfolio();$("tradeDialog").close();notify("معامله آزمایشی ثبت شد.");}
+function openTrade(side,symbol){
+ if(!isPaperMode()){notify("برای معامله شبیه‌سازی‌شده، حالت آزمایشی را فعال کن.");return;}
+ const row=state.rows.find(x=>x.symbol===symbol),fill=paperMarketFill(row,side);
+ if(!fill){notify("برای سفارش تمرینی، اتصال قیمت لحظه‌ای و مظنهٔ معتبر خرید/فروش لازم است.");return;}
+ state.trade={side,symbol};
+ $("dialogTitle").textContent=(side==="buy"?"خرید آزمایشی ":"فروش آزمایشی ")+symbol;
+ $("tradePrice").readOnly=true;$("tradePrice").value=String(fill.reference);
+ $("tradeAmount").value="";$("confirmTrade").disabled=false;estimate();$("tradeDialog").showModal();
+}
+function estimate(){
+ if(!state.trade)return;
+ const row=state.rows.find(x=>x.symbol===state.trade.symbol),fill=paperMarketFill(row,state.trade.side);
+ const amount=Number($("tradeAmount").value);
+ if(!fill){$("confirmTrade").disabled=true;$("tradeEstimate").textContent="مظنهٔ لحظه‌ای در دسترس نیست؛ سفارش متوقف شد.";return;}
+ $("confirmTrade").disabled=false;$("tradePrice").value=String(fill.reference);
+ if(!Number.isFinite(amount)||amount<=0){$("tradeEstimate").textContent="مرجع قیمت: $"+priceText(fill.reference)+" · لغزش تخمینی ۰٫۰۵٪ · کارمزد ۰٫۱٪";return;}
+ const gross=fill.price*amount,fee=gross*PAPER_FEE_RATE,spreadPct=(fill.ask-fill.bid)/((fill.ask+fill.bid)/2)*100;
+ $("tradeEstimate").textContent="قیمت اجرای تخمینی: $"+priceText(fill.price)+" · ارزش: $"+money(gross)+" · کارمزد: $"+money(fee)+" · فاصله خرید/فروش: "+spreadPct.toFixed(3)+"٪ · لغزش ۰٫۰۵٪";
+}
+function executeTrade(){
+ if(!isPaperMode()){notify("حالت بازار زنده فقط برای مشاهده است.");return;}
+ if(!state.trade)return;
+ const {side,symbol}=state.trade,row=state.rows.find(x=>x.symbol===symbol),fill=paperMarketFill(row,side),amount=Number($("tradeAmount").value);
+ if(!fill){notify("مظنهٔ بازار منقضی یا قطع شده است؛ برای جلوگیری از قیمت‌گذاری قدیمی، سفارش ثبت نشد.");return;}
+ if(!Number.isFinite(amount)||amount<=0){notify("مقدار باید بزرگ‌تر از صفر باشد.");return;}
+ const price=fill.price,total=price*amount,fee=total*PAPER_FEE_RATE;let p=book.positions[symbol];
+ if(side==="buy"){
+  const debit=total+fee;if(debit>book.cash){notify("با احتساب کارمزد ۰٫۱٪، موجودی مجازی کافی نیست.");return;}
+  if(!p)p=book.positions[symbol]={amount:0,avgPrice:0,lastPrice:price};
+  const n=p.amount+amount;p.avgPrice=(p.avgPrice*p.amount+debit)/n;p.amount=n;p.lastPrice=price;book.cash-=debit;
+ }else{
+  if(!p||amount>p.amount+1e-10){notify("مقدار دارایی برای فروش کافی نیست.");return;}
+  const pnl=(total-fee)-p.avgPrice*amount;
+  book.closedTrades.push({symbol,pnl,amount,price,fee,time:new Date().toISOString(),exitReason:"manual"});
+  p.amount-=amount;p.lastPrice=price;book.cash+=total-fee;if(p.amount<1e-10)delete book.positions[symbol];
+ }
+ const time=new Date().toISOString();
+ book.history.push({side,symbol,price,amount,fee,time,source:"paper-market-stream",referencePrice:fill.reference,bid:fill.bid,ask:fill.ask,slippage:fill.slippage,quoteAt:new Date(fill.quoteAt).toISOString()});
+ book.history=book.history.slice(-200);book.closedTrades=book.closedTrades.slice(-500);
+ save();renderPortfolio();$("tradeDialog").close();notify("معاملهٔ مجازی با مظنهٔ لحظه‌ای ثبت شد.");
+}
 function openCash(action){if(!isPaperMode()){notify("مدیریت موجودی فقط در حالت آزمایشی فعال است.");return;}state.cashAction=action;$("cashTitle").textContent=action==="deposit"?"واریز مجازی":"برداشت مجازی";$("cashAmount").value="";$("cashDialog").showModal();}
 function executeCash(){if(!isPaperMode()){notify("مدیریت موجودی فقط در حالت آزمایشی فعال است.");return;}const amount=Number($("cashAmount").value);if(!Number.isFinite(amount)||amount<=0){notify("مبلغ معتبر وارد کنید.");return;}if(state.cashAction==="withdraw"&&amount>book.cash){notify("موجودی آزاد کافی نیست.");return;}const deposit=state.cashAction==="deposit";book.cash+=deposit?amount:-amount;book.externalFlows+=deposit?amount:-amount;book.history.push({side:deposit?"DEMO_DEPOSIT":"DEMO_WITHDRAW",symbol:"USDT",price:1,amount,time:new Date().toISOString()});save();renderPortfolio();$("cashDialog").close();notify("موجودی مجازی تغییر کرد.");}
 async function scan(silent=false){
