@@ -37,8 +37,10 @@
 
   function executionReferencePrice(row, side, nowMs = Date.now()) {
     const quote = Number(side === "BUY" ? row && row.ask : row && row.bid);
-    return row && row.tickerSource === "binance-websocket" && freshExecutionPrice(row, nowMs) &&
-      finitePositive(quote) ? quote : Number(row && row.price);
+    if (row && row.tickerSource === "binance-websocket") {
+      return freshExecutionPrice(row, nowMs) && finitePositive(quote) ? quote : NaN;
+    }
+    return Number(row && row.price);
   }
 
   function evaluateCycle(input) {
