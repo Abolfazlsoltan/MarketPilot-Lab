@@ -24,8 +24,20 @@
     return ["1h", "4h", "1d"].every((tf) => timeframes[tf] && timeframes[tf].enough === true);
   }
 
-  function freshExecutionPrice(row) {
-    return Boolean(row && !row.error && !row.stale && !row.ticker_error && finitePositive(row.price));
+  function freshExecutionPrice(row, nowMs = Date.now()) {
+    if (!row || row.ticker_error || !finitePositive(row.price)) return false;
+    if (row.tickerSource === "binance-websocket") {
+      const age = Number(nowMs) - Number(row.tickerUpdatedAt);
+      return Number.isFinite(age) && age >= -5000 && age <= 15000 &&
+        finitePositive(row.bid) && finitePositive(row.ask) &&
+        Number(row.bid) <= Number(row.ask);
+    }
+    return !row.error && !row.stale;
+  }
+
+  function executionReferencePrice(row, side) {
+    const quote = Number(side === "BUY" ? row && row.ask : row && row.bid);
+    return finitePositive(quote) ? quote : Number(row && row.price);
   }
 
   function evaluateCycle(input) {
@@ -74,7 +86,7 @@
 
       const amount = Number(position.amount);
       const costBasis = Number(position.avgPrice);
-      const observedPrice = Number(row.price);
+      const observedPrice = executionReferencePrice(row, "SELL");
       let exitReason = "";
       let reason = "";
 
@@ -129,7 +141,7 @@
         notes.push("موجودی آزاد پس از نگه‌داشتن ذخیرهٔ نقدی برای حداقل سفارش کافی نیست.");
         break;
       }
-      const executionPrice = Number(row.price) * (1 + config.slippageRate);
+      const executionPrice = executionReferencePrice(row, "BUY") * (1 + config.slippageRate);
       const amount = budget / executionPrice;
       const gross = amount * executionPrice;
       const fee = gross * config.feeRate;
@@ -156,6 +168,6 @@
       openPositionsAfter: remaining.length + actions.filter((action) => action.side === "BUY").length,
     };
   }
-  root.PaperPilot = { DEFAULTS, decisionReady, freshExecutionPrice, evaluateCycle };
+  root.PaperPilot = { DEFAULTS, decisionReady, freshExecutionPrice, executionReferencePrice, evaluateCycle };
   if (typeof module !== "undefined" && module.exports) module.exports = root.PaperPilot;
 })(typeof window !== "undefined" ? window : globalThis);
