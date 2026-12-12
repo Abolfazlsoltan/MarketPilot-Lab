@@ -195,7 +195,8 @@ public class MarketPilotUpdaterPlugin extends Plugin {
     private boolean isAllowedProviderHost(String host) {
         String[] allowedRoots = {
             "binance.com", "coinbase.com", "kraken.com", "bitpanda.com",
-            "truelayer.com", "gocardless.com", "paypal.com", "stripe.com"
+            "truelayer.com", "gocardless.com", "paypal.com", "stripe.com",
+            "supabase.co", "google.com"
         };
         for (String root : allowedRoots) {
             if (host.equals(root) || host.endsWith("." + root)) return true;

@@ -73,3 +73,23 @@ def test_configure_android_backup_excludes_exchange_credentials():
     assert '<device-transfer>' in modern
     assert modern.count('path="marketpilot.binance.secure.v1.xml"') == 2
     assert configure_android.configure_android_backup(updated) == updated
+
+
+
+def test_configure_auth_deep_link_adds_single_task_callback():
+    manifest = """<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>"""
+    updated = configure_android.configure_auth_deep_link(manifest)
+    assert 'android:launchMode="singleTask"' in updated
+    assert 'android:scheme="com.marketpilot.lab"' in updated
+    assert 'android:host="auth"' in updated
+    assert 'android:path="/callback"' in updated
+    assert configure_android.configure_auth_deep_link(updated) == updated

@@ -138,6 +138,35 @@ def modern_backup_rules() -> str:
 """
 
 
+def configure_auth_deep_link(manifest: str) -> str:
+    """Register the Supabase OAuth callback URI for the Android application."""
+    activity_pattern = re.compile(
+        r"""(<activity\b[^>]*android:name=["'][^"']*MainActivity["'][^>]*>)(.*?)(</activity>)""",
+        re.DOTALL,
+    )
+    match = activity_pattern.search(manifest)
+    if not match:
+        raise SystemExit("Could not locate the Android MainActivity for the OAuth callback.")
+
+    opening, body, closing = match.groups()
+    if "android:launchMode=" not in opening:
+        opening = opening[:-1] + ' android:launchMode="singleTask">'
+    marker = 'android:scheme="com.marketpilot.lab"'
+    if marker not in body:
+        body += """
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data
+                android:scheme="com.marketpilot.lab"
+                android:host="auth"
+                android:path="/callback" />
+        </intent-filter>
+"""
+    return manifest[:match.start()] + opening + body + closing + manifest[match.end():]
+
+
 def configure_android_backup(manifest: str) -> str:
     """Disable automatic backup and exclude private exchange credentials on all backup paths."""
     updated = disable_android_backup(manifest)
@@ -188,6 +217,7 @@ public class MainActivity extends BridgeActivity {{
     manifest_path = APP / "src" / "main" / "AndroidManifest.xml"
     manifest = require_file(manifest_path)
     manifest = configure_android_backup(manifest)
+    manifest = configure_auth_deep_link(manifest)
     for permission in (
         "android.permission.INTERNET",
         "android.permission.REQUEST_INSTALL_PACKAGES",
