@@ -19,6 +19,9 @@ if (isAndroidNative()) {
     fetchBalance: () => NativeUpdater.fetchBinanceBalance(),
     clearCredentials: () => NativeUpdater.clearBinanceCredentials(),
   });
+  window.MarketPilotExternal = Object.freeze({
+    openUrl: (url) => NativeUpdater.openExternalUrl({ url }),
+  });
   window.dispatchEvent(new Event('marketpilot-exchange-ready'));
 }
 

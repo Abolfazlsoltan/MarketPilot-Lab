@@ -10,6 +10,7 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 - Includes a phone-side paper-pilot manager that ranks eligible public-market signals, opens/closes virtual positions under position-size and cash-reserve limits, applies simulated fees/slippage, and records the reason for every decision.
 - Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
 - Stores the local practice profile and portfolio in the app/browser storage. Use the JSON backup before clearing app data or moving to another device.
+- Provides a Persian provider directory in Settings. It opens official exchange, open-banking and payment-provider onboarding pages in the system browser; opening a provider page is not represented as a successful connection.
 - Packages the chart library locally in the Android app; the Android WebView does not need to fetch the chart script from a CDN at runtime.
 
 Signals and backtests are educational tools, not investment recommendations or predictions. The Android app is paper-only; no real exchange orders or payments are implemented.
@@ -97,11 +98,14 @@ The external text-assistant panel has been replaced by this local decision workf
 
 - The Android app reads public Binance market data directly over HTTPS and performs indicator calculations and paper-portfolio bookkeeping on the device. It does not need the FastAPI server for those functions.
 - `EXCHANGE_ID` changes the public market-data adapter used by the web server; it does not connect a private exchange account.
-- The Android app includes an optional Binance Spot balance connector. API keys are encrypted locally with an app-scoped AES-256-GCM key managed by Android Keystore. Automatic Android app backup is disabled, and the credential preference is explicitly excluded from legacy and device-to-device backup rules. Credentials are sent only to Binance over HTTPS for signed read-only requests, never to the MarketPilot server. The connector verifies Binance API-key permissions and refuses access if reading is disabled or any supported trading, transfer, or withdrawal permission is enabled. IP restriction is recommended where practical, but mobile IP addresses may change.
+- The Android app includes an optional Binance Spot balance connector. API keys are encrypted locally with an app-scoped AES-256-GCM key managed by Android Keystore. Automatic Android app backup is disabled, and the credential preference is explicitly excluded from legacy and device-to-device backup rules. New credentials are first checked directly with Binance: the app confirms read access and rejects enabled trading, transfer or withdrawal permissions before saving the key. Credentials are sent only to Binance over HTTPS for signed read-only requests, never to the MarketPilot server.
 - The Binance connector is Android-only and read-only. It does not place orders or transfer, deposit, or withdraw funds. It displays Spot free and locked quantities separately and does not invent an account-wide USDT valuation. Never share API keys in chat, commit them to GitHub, or store them in browser LocalStorage.
-- Browser/web users do not get a private exchange-account connector. The FastAPI backend's `EXCHANGE_ID` setting changes the public market-data adapter only; it is not a private account connection.
-- Bank connections and payment processing are not implemented. Deposit and withdrawal controls are entries in the virtual ledger only.
+- Browser/web users do not yet have private exchange-account connectors. The Settings provider directory opens official onboarding pages for Binance, Coinbase, Kraken, Bitpanda, TrueLayer, GoCardless, PayPal and Stripe. Most exchange APIs issue scoped API keys rather than returning an OAuth session to the app; only Binance's Android read-only connector is currently implemented.
+- TrueLayer and GoCardless are presented as bank-data onboarding options, not as automatic bank connections. A working bank-data integration requires the developer account, approved app, configured HTTPS redirect URI, provider credentials and the required customer consent/privacy/legal process. The app does not claim to be an AISP or bypass the provider's approval process.
+- PayPal and Stripe links lead to merchant/developer onboarding. They do not connect a personal bank account, and no deposit, withdrawal, card charge, bank transfer or payout is implemented in MarketPilot. The paper ledger remains virtual only.
 - The daily local portfolio is stored in browser or app storage. Export the encrypted backup regularly and keep its passphrase separately. The displayed backup timestamp records a request to create a file; verify that the file is actually present in Downloads.
+
+See [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) for provider-specific onboarding steps, permission recommendations and the current implementation boundary.
 
 ## Tests
 
