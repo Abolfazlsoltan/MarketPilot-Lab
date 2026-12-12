@@ -120,6 +120,7 @@ def legacy_backup_rules() -> str:
     return """<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+    <exclude domain="sharedpref" path="marketpilot.binance.testnet.secure.v1.xml" />
 </full-backup-content>
 """
 
@@ -130,9 +131,11 @@ def modern_backup_rules() -> str:
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+        <exclude domain="sharedpref" path="marketpilot.binance.testnet.secure.v1.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="marketpilot.binance.secure.v1.xml" />
+        <exclude domain="sharedpref" path="marketpilot.binance.testnet.secure.v1.xml" />
     </device-transfer>
 </data-extraction-rules>
 """

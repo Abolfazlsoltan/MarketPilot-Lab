@@ -20,6 +20,16 @@ if (isAndroidNative()) {
     fetchBalance: () => NativeUpdater.fetchBinanceBalance(),
     clearCredentials: () => NativeUpdater.clearBinanceCredentials(),
   });
+  // Spot Testnet credentials and orders use a separate native-only API and keystore.
+  window.MarketPilotTestnet = Object.freeze({
+    hasCredentials: () => NativeUpdater.hasBinanceTestnetCredentials(),
+    saveCredentials: (credentials) => NativeUpdater.saveBinanceTestnetCredentials(credentials),
+    fetchAccount: () => NativeUpdater.fetchBinanceTestnetAccount(),
+    clearCredentials: () => NativeUpdater.clearBinanceTestnetCredentials(),
+    placeLimitOrder: (order) => NativeUpdater.placeBinanceTestnetLimitOrder(order),
+    queryOrder: (order) => NativeUpdater.queryBinanceTestnetOrder(order),
+    cancelOrder: (order) => NativeUpdater.cancelBinanceTestnetOrder(order),
+  });
   window.MarketPilotExternal = Object.freeze({
     openUrl: (url) => NativeUpdater.openExternalUrl({ url }),
   });
