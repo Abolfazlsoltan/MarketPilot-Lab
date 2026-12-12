@@ -48,6 +48,7 @@ def test_testnet_order_validates_filters_balance_and_requires_exchange_preflight
     end = NATIVE.index("@PluginMethod", start + 20)
     place = NATIVE[start:end]
 
+    assert '"USDT".equals(symbolInfo.optString("quoteAsset", ""))' in place
     assert "validateBinanceTestnetLimitOrder" in place
     assert "validateBinanceTestnetAvailableBalance" in place
     assert place.index('"/api/v3/order/test"') < place.index('"/api/v3/order"')
