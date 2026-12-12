@@ -446,6 +446,7 @@ async function scan(silent=false){
       :incoming;
     state.dataTimeframe=tf;
     if(window.MarketCache)window.MarketCache.save(state.rows,tf,d.source);
+    startMarketStream();
     renderMarket();renderHomeOpportunities();renderPortfolio();
     if(state.paperPilotRunning||state.pilotRunOncePending){const silent=state.paperPilotRunning;state.pilotRunOncePending=false;runPilotCycle(silent);}
 
@@ -842,7 +843,13 @@ document.querySelectorAll('[data-action="scan"]').forEach(button=>button.addEven
 
 if(state.refreshTimer)clearInterval(state.refreshTimer);
 state.refreshTimer=setInterval(()=>{if(!document.hidden&&(!$("applicationShell")||!$("applicationShell").hidden))scan(true);},300000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!$("applicationShell")||!$("applicationShell").hidden)&&state.lastScanAt&&Date.now()-state.lastScanAt>300000)scan(true);});
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){stopMarketStream();state.marketStreamStatus="paused";return;}
+ startMarketStream();
+ if((!$("applicationShell")||!$("applicationShell").hidden)&&state.lastScanAt&&Date.now()-state.lastScanAt>300000)scan(true);
+});
+window.addEventListener("online",startMarketStream);
+window.addEventListener("offline",()=>{stopMarketStream();state.marketStreamStatus="offline";$("scanStatus").textContent="اتصال اینترنت قطع است · قیمت‌ها به‌روز نمی‌شوند";});
 window.addEventListener("marketpilot-user",event=>{
  const identity=event.detail||{};
  if(identity.name)book.profile.name=String(identity.name).slice(0,32);
@@ -851,6 +858,7 @@ window.addEventListener("marketpilot-user",event=>{
 });
 window.addEventListener("marketpilot-auth-ready",()=>{
  updateCloudBackupUi();
+ startMarketStream();
  if(!state.lastScanAt)scan(true);
 });
 window.addEventListener("marketpilot-onboarding-complete",event=>{
@@ -868,7 +876,7 @@ if(cachedMarket){
   state.rows=cachedMarket.rows;
   state.dataTimeframe=cachedMarket.timeframe;
   if(["1h","4h","1d"].includes(cachedMarket.timeframe))$("timeframe").value=cachedMarket.timeframe;
-  renderMarket();renderHomeOpportunities();renderPortfolio();renderPilot();
+  renderMarket();renderHomeOpportunities();renderPortfolio();renderPilot();startMarketStream();
   const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
   if(btc){
     $("btcPrice").textContent=Number.isFinite(Number(btc.price))?"$"+priceText(btc.price):"—";
