@@ -159,6 +159,50 @@ public class MarketPilotUpdaterPlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void openExternalUrl(PluginCall call) {
+        String address = call.getString("url", "").trim();
+        try {
+            java.net.URI parsed = new java.net.URI(address);
+            String host = parsed.getHost();
+            if (!"https".equalsIgnoreCase(parsed.getScheme())
+                || host == null
+                || parsed.getUserInfo() != null
+                || (parsed.getPort() != -1 && parsed.getPort() != 443)
+                || !isAllowedProviderHost(host.toLowerCase(Locale.ROOT))) {
+                call.reject("نشانی سرویس خارجی معتبر یا مجاز نیست.");
+                return;
+            }
+
+            Uri target = Uri.parse(parsed.toASCIIString());
+            getActivity().runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, target);
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                    getActivity().startActivity(intent);
+                    JSObject result = new JSObject();
+                    result.put("status", "opened");
+                    call.resolve(result);
+                } catch (Exception error) {
+                    call.reject("بازکردن مرورگر برای سرویس انتخاب‌شده ممکن نشد.");
+                }
+            });
+        } catch (Exception error) {
+            call.reject("نشانی سرویس خارجی معتبر نیست.");
+        }
+    }
+
+    private boolean isAllowedProviderHost(String host) {
+        String[] allowedRoots = {
+            "binance.com", "coinbase.com", "kraken.com", "bitpanda.com",
+            "truelayer.com", "gocardless.com", "paypal.com", "stripe.com"
+        };
+        for (String root : allowedRoots) {
+            if (host.equals(root) || host.endsWith("." + root)) return true;
+        }
+        return false;
+    }
+
     private JSONObject fetchManifest() throws Exception {
         JSONObject manifest = new JSONObject(readText(MANIFEST_URL, 1024 * 1024));
         validateManifest(manifest);
@@ -334,6 +378,18 @@ public class MarketPilotUpdaterPlugin extends Plugin {
 
         executor.execute(() -> {
             try {
+                // Verify permissions with Binance before keeping the secret on-device.
+                JSONObject permissions = signedBinanceGet(
+                    "/sapi/v1/account/apiRestrictions", apiKey, apiSecret
+                );
+                validateBinanceReadOnlyPermissions(permissions);
+                JSONObject account = signedBinanceGet(
+                    "/api/v3/account", apiKey, apiSecret
+                );
+                if (account.optJSONArray("balances") == null) {
+                    throw new IllegalStateException("Binance پاسخ معتبر حساب را برنگرداند؛ کلید ذخیره نشد.");
+                }
+
                 JSONObject credentials = new JSONObject();
                 credentials.put("apiKey", apiKey);
                 credentials.put("apiSecret", apiSecret);
@@ -348,6 +404,7 @@ public class MarketPilotUpdaterPlugin extends Plugin {
                 }
                 JSObject result = new JSObject();
                 result.put("saved", true);
+                result.put("readOnlyVerified", true);
                 call.resolve(result);
             } catch (Exception error) {
                 call.reject(safeBinanceError(error));

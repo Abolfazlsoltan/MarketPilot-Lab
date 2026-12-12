@@ -251,6 +251,16 @@
             <span class="connection-state local">محلی</span>
           </div>
         </div>
+        <section class="integration-hub" aria-labelledby="integrationHubTitle">
+          <div class="integration-hub-heading">
+            <div><p class="eyebrow">راه‌اندازی اتصال‌ها</p><h3 id="integrationHubTitle">صرافی، بانک و پرداخت</h3></div>
+            <span class="integration-hub-chip">سایت رسمی ارائه‌دهنده</span>
+          </div>
+          <p class="muted small integration-hub-intro">برای هر سرویس، صفحه رسمی آن باز می‌شود. در همان سایت وارد حساب خودت شو، شرایط و مجوزها را بررسی و تأیید کن و سپس به MarketPilot برگرد. بازکردن سایت به‌معنی اتصال حساب نیست؛ وضعیت اتصال فقط پس از پیاده‌سازی و تأیید امن API تغییر می‌کند.</p>
+          <div id="integrationDirectory" class="integration-directory"></div>
+          <p id="integrationStatus" class="integration-status" role="status" aria-live="polite">هیچ سرویس خارجی باز نشده است.</p>
+        </section>
+
         <section class="android-only exchange-account-panel" data-android-only hidden aria-labelledby="binanceAccountTitle">
           <div class="exchange-panel-heading">
             <div><b id="binanceAccountTitle">حساب Binance</b><small>اتصال مستقیم · فقط مشاهده موجودی اسپات</small></div>
@@ -392,5 +402,6 @@
   <script src="/static/market-mode.js"></script>
   <script src="/static/paper-pilot.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/integrations.js"></script>
 </body>
 </html>

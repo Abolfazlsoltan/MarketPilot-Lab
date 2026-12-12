@@ -387,15 +387,15 @@ function setBinanceStatus(message,tone="neutral"){
  const dialogStatus=$("binanceConnectDialogStatus");
  if(dialogStatus&&$("binanceConnectDialog")?.open){dialogStatus.textContent=message;dialogStatus.dataset.tone=tone;}
 }
-function updateBinanceConnectionUi(connected){
+function updateBinanceConnectionUi(connected,verified=false){
  const connect=$("connectBinanceBtn"),refresh=$("refreshBinanceBtn"),remove=$("disconnectBinanceBtn");
  if(connect){connect.hidden=false;connect.textContent=connected?"تعویض کلیدهای API":"اتصال حساب فقط‌خواندنی";}
  if(refresh)refresh.hidden=!connected;
  if(remove)remove.hidden=!connected;
  const badge=$("privateExchangeState");
- if(badge){badge.textContent=connected?"کلید ذخیره شده":"متصل نیست";badge.classList.toggle("local",connected);badge.classList.toggle("pending",!connected);}
+ if(badge){badge.textContent=connected?(verified?"فقط‌خواندنی تأیید شد":"کلید ذخیره‌شده"):"متصل نیست";badge.classList.toggle("local",connected);badge.classList.toggle("pending",!connected);}
  const description=$("privateExchangeDescription");
- if(description)description.textContent=connected?"کلید روی این دستگاه ذخیره شده؛ وضعیت مجوزها هنگام دریافت موجودی بررسی می‌شود.":"اتصال Binance فقط‌خواندنی در نسخه اندروید، اختیاری است.";
+ if(description)description.textContent=connected?(verified?"Binance مجوز Read را تأیید کرده است؛ موجودی Spot فقط برای مشاهده دریافت می‌شود.":"کلید روی دستگاه است؛ هنوز تأیید دسترسی حساب کامل نشده است."):"اتصال Binance فقط‌خواندنی در نسخه اندروید، اختیاری است.";
 }
 function formatAssetAmount(value){
  const number=Number(value);
@@ -430,7 +430,7 @@ async function refreshBinanceAccount(){
   const result=await exchange.fetchBalance();
   if(!result||result.readOnlyVerified!==true)throw new Error("فقط‌خواندنی بودن کلید تأیید نشد.");
   renderBinanceBalances(result);
-  updateBinanceConnectionUi(true);
+  updateBinanceConnectionUi(true,true);
   const updated=new Date(Number(result.updatedAt)||Date.now()).toLocaleString("fa-IR");
   setBinanceStatus(result.ipRestricted
    ?"موجودی با موفقیت دریافت شد · آخرین بررسی: "+updated
@@ -464,7 +464,8 @@ async function connectBinanceAccount(){
  if(apiKey.length<16||apiSecret.length<16){$("binanceConnectDialogStatus").textContent="هر دو مقدار API Key و API Secret را کامل وارد کن.";return;}
  const button=$("saveBinanceCredentialsBtn");button.disabled=true;button.textContent="در حال ذخیره امن…";
  try{
-  await exchange.saveCredentials({apiKey,apiSecret});
+  const saved=await exchange.saveCredentials({apiKey,apiSecret});
+  if(!saved||saved.readOnlyVerified!==true)throw new Error("مجوز فقط‌خواندنی Binance پیش از ذخیره تأیید نشد.");
   $("binanceApiKey").value="";$("binanceApiSecret").value="";
   $("binanceConnectDialog").close();
   updateBinanceConnectionUi(true);

@@ -629,3 +629,29 @@ select:focus-visible, textarea:focus-visible {
   .exchange-account-actions #connectBinanceBtn { grid-column:auto; }
   .exchange-balance-row { gap:8px; }
 }
+
+
+/* Provider onboarding directory: compact and mobile-first. */
+.integration-hub { margin-top:15px; padding-top:14px; border-top:1px solid var(--line); }
+.integration-hub-heading { display:flex; align-items:center; justify-content:space-between; gap:9px; }
+.integration-hub-heading h3 { margin:2px 0 0; font-size:13px; }
+.integration-hub-chip { flex:0 0 auto; padding:6px 8px; border:1px solid #31566a; border-radius:20px; color:#b9dbe8; background:#132b3b; font-size:8px; }
+.integration-hub-intro { line-height:1.9; margin:9px 0 12px; }
+.integration-directory { display:grid; gap:13px; }
+.integration-group { display:grid; gap:8px; }
+.integration-group-title { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0; color:#c8d8e6; font-size:10px; }
+.integration-group-title small { color:var(--muted); font-size:8px; font-weight:400; }
+.integration-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.integration-card { min-width:0; padding:11px; border:1px solid var(--line); border-radius:12px; background:#101f31; }
+.integration-card-top { display:flex; align-items:center; justify-content:space-between; gap:7px; }
+.integration-card-name { color:var(--text); font-size:10px; font-weight:800; }
+.integration-card-type { flex:0 0 auto; max-width:55%; padding:4px 6px; border:1px solid #334d63; border-radius:20px; color:#a9c5d6; font-size:7px; white-space:nowrap; }
+.integration-card p { min-height:56px; margin:8px 0; color:var(--muted); font-size:8px; line-height:1.9; }
+.integration-card-actions { display:grid; gap:7px; }
+.integration-open { min-height:39px; padding:7px 8px; border:1px solid #345b6a; border-radius:9px; color:#c7f1e8; background:#17343b; font:inherit; font-size:8px; font-weight:700; cursor:pointer; }
+.integration-doc { color:#9fc4d7; font-size:8px; text-align:center; text-decoration:underline; text-underline-offset:3px; }
+.integration-card-footnote { display:block; margin-top:8px; color:#8299ad; font-size:7px; line-height:1.75; }
+.integration-status { min-height:34px; margin:10px 0 0; padding:8px 10px; border:1px solid #304a60; border-radius:9px; color:#bdd1df; background:#0e1c2b; font-size:8px; line-height:1.8; }
+.integration-status[data-tone="success"] { border-color:#315c53; color:#b6e8d7; }
+.integration-status[data-tone="warning"] { border-color:#67583e; color:#e7cca0; }
+@media(max-width:370px) { .integration-grid { grid-template-columns:1fr; } .integration-card p { min-height:0; } .integration-hub-heading { align-items:flex-start; flex-direction:column; } }
