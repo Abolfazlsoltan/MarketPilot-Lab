@@ -544,6 +544,95 @@ async function importBackup(file){
  }catch(e){notify(e.message==="رمز اشتباه است یا فایل آسیب دیده است."?e.message:(e.message||"خواندن فایل پشتیبان ناموفق بود."));}
  finally{$("backupFile").value="";}
 }
+
+const CLOUD_BACKUP_TABLE="marketpilot_cloud_backups";
+function setCloudBackupStatus(message,tone="neutral"){
+ const node=$("cloudBackupStatus");
+ if(node){node.textContent=message;node.dataset.tone=tone;}
+}
+function updateCloudBackupUi(){
+ const authState=window.MarketPilotAuthState||{};
+ const client=window.MarketPilotAuth?.getClient?.();
+ const ready=Boolean(client&&authState.authenticated&&!authState.guest);
+ ["cloudBackupSaveBtn","cloudBackupRestoreBtn"].forEach(id=>{const button=$(id);if(button)button.disabled=!ready;});
+ if(ready)setCloudBackupStatus("حساب آنلاین آماده است. نسخه پشتیبان فقط با انتخاب خودت ذخیره یا بازیابی می‌شود.");
+ else if(authState.guest)setCloudBackupStatus("این قابلیت برای حساب مهمان فعال نیست؛ برای پشتیبان ابری با حساب آنلاین وارد شو.","warning");
+ else setCloudBackupStatus("برای استفاده، ابتدا ورود آنلاین Supabase را راه‌اندازی کن.","warning");
+}
+async function requireCloudBackupContext(){
+ const client=window.MarketPilotAuth?.getClient?.();
+ const authState=window.MarketPilotAuthState||{};
+ if(!client||!authState.authenticated||authState.guest)throw new Error("برای پشتیبان ابری باید با حساب آنلاین وارد شده باشی.");
+ const {data,error}=await client.auth.getUser();
+ if(error||!data?.user?.id)throw new Error("نشست حساب معتبر نیست؛ دوباره وارد شو.");
+ return {client,user:data.user};
+}
+function cloudBackupError(error){
+ const message=String(error?.message||"");
+ if(/PGRST205|42P01|does not exist|schema cache/i.test(message))return "جدول پشتیبان ابری هنوز ساخته نشده است؛ راهنمای نصب migration را در docs/CLOUD_BACKUP.md ببین.";
+ if(/42501|row.level security|permission denied/i.test(message))return "دسترسی امن رد شد؛ نصب migration و سیاست‌های RLS را بررسی کن.";
+ return "ارتباط با فضای ابری ناموفق بود. اتصال و تنظیمات Supabase را بررسی کن.";
+}
+function setCloudBackupBusy(busy){
+ ["cloudBackupSaveBtn","cloudBackupRestoreBtn"].forEach(id=>{const button=$(id);if(button)button.disabled=Boolean(busy)||!Boolean(window.MarketPilotAuthState?.authenticated&&window.MarketPilotAuth?.getClient?.());});
+ if(!busy)updateCloudBackupUi();
+}
+async function saveCloudBackup(){
+ try{
+  const {client,user}=await requireCloudBackupContext();
+  if(!window.MarketSecurity)throw new Error("ماژول رمزنگاری بارگذاری نشد؛ برنامه را تازه کن.");
+  const password=prompt("برای رمزگذاری نسخه پشتیبان ابری، عبارت عبور طولانی و منحصربه‌فردی با حداقل ۱۲ نویسه وارد کن. این عبارت در سرور ذخیره نمی‌شود.");
+  if(password===null)return;
+  if(password.length<12)throw new Error("عبارت عبور باید حداقل ۱۲ نویسه داشته باشد.");
+  const confirmation=prompt("عبارت عبور را دوباره وارد کن:");
+  if(confirmation===null)return;
+  if(password!==confirmation)throw new Error("عبارت‌های عبور یکسان نیستند.");
+  setCloudBackupBusy(true);
+  setCloudBackupStatus("در حال رمزگذاری و ذخیره نسخه پشتیبان…");
+  const envelope=await MarketSecurity.encrypt({app:"MarketPilot Lab",backup_version:1,exported_at:new Date().toISOString(),data:book},password);
+  const {error}=await client.from(CLOUD_BACKUP_TABLE).upsert({
+   user_id:user.id,
+   payload:envelope,
+   updated_at:new Date().toISOString()
+  },{onConflict:"user_id"});
+  if(error)throw error;
+  const stamp=new Date().toLocaleString("fa-IR");
+  setCloudBackupStatus("نسخه پشتیبان رمزگذاری‌شده ذخیره شد · "+stamp,"success");
+  notify("پشتیبان رمزگذاری‌شده در حساب ابری ذخیره شد.");
+ }catch(error){
+  const message=/عبارت عبور|عبارت‌های عبور|ماژول رمزنگاری|حساب آنلاین/.test(String(error?.message||""))?error.message:cloudBackupError(error);
+  setCloudBackupStatus(message,"error");
+  notify(message);
+ }finally{setCloudBackupBusy(false);}
+}
+async function restoreCloudBackup(){
+ try{
+  const {client,user}=await requireCloudBackupContext();
+  if(!window.MarketSecurity)throw new Error("ماژول رمزنگاری بارگذاری نشد؛ برنامه را تازه کن.");
+  setCloudBackupBusy(true);
+  setCloudBackupStatus("در حال دریافت نسخه پشتیبان رمزگذاری‌شده…");
+  const {data,error}=await client.from(CLOUD_BACKUP_TABLE).select("payload,updated_at").eq("user_id",user.id).maybeSingle();
+  if(error)throw error;
+  if(!data||!data.payload){setCloudBackupStatus("برای این حساب هنوز نسخه پشتیبان ابری ثبت نشده است.","warning");return;}
+  const password=prompt("عبارت عبوری را که هنگام ساخت نسخه پشتیبان انتخاب کردی وارد کن:");
+  if(password===null)return;
+  const envelope=await MarketSecurity.decrypt(data.payload,password);
+  const restored=validateBackup(envelope);
+  if(!confirm("با بازیابی نسخه ابری، دفتر تمرینی فعلی این دستگاه جایگزین می‌شود. قبل از ادامه از اطلاعات فعلی پشتیبان بگیر. ادامه می‌دهی؟"))return;
+  if(!restored.pilotSettings||typeof restored.pilotSettings!=="object")restored.pilotSettings={maxPositionPct:0.20,reservePct:0.15};
+  if(!Array.isArray(restored.pilotLog))restored.pilotLog=[];
+  if(!Number.isFinite(restored.pilotPeakEquity)||restored.pilotPeakEquity<=0)restored.pilotPeakEquity=restored.startingCash||INITIAL;
+  book=restored;save();renderProfile();renderPortfolio();renderPilot();
+  const stamp=data.updated_at?new Date(data.updated_at).toLocaleString("fa-IR"):"زمان نامشخص";
+  setCloudBackupStatus("نسخه ابری بازیابی شد · آخرین ذخیره: "+stamp,"success");
+  notify("نسخه پشتیبان ابری بازیابی شد.");
+ }catch(error){
+  const message=error?.message==="رمز اشتباه است یا فایل آسیب دیده است."?error.message:/ماژول رمزنگاری|حساب آنلاین/.test(String(error?.message||""))?error.message:cloudBackupError(error);
+  setCloudBackupStatus(message,"error");
+  notify(message);
+ }finally{setCloudBackupBusy(false);}
+}
+
 function configureCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;} $("capitalAmount").value=String(book.startingCash||INITIAL);$("capitalDialog").showModal();}
 function confirmCapital(){if(!isPaperMode()){notify("تنظیم سرمایه فقط در حالت آزمایشی فعال است.");return;}const amount=Number($("capitalAmount").value);if(!Number.isFinite(amount)||amount<100||amount>100000000){notify("موجودی اولیه باید بین ۱۰۰ تا ۱۰۰٬۰۰۰٬۰۰۰ تتر باشد.");return;}if(!confirm("با تغییر سرمایه اولیه، همه معاملات و موقعیت‌های تمرینی فعلی پاک می‌شوند. ادامه می‌دهید؟"))return;const profile=book.profile;book=fresh();book.cash=amount;book.startingCash=amount;book.profile=profile;save();renderPortfolio();$("capitalDialog").close();notify("سرمایه تمرین تنظیم شد.");}
 function editProfile(){$("profileName").value=book.profile.name||"";$("profileEmail").value=book.profile.email||"";$("profileDialog").showModal();}
@@ -563,7 +652,7 @@ $("binanceConnectDialog").addEventListener("close",()=>{
 
 $("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
 $("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
-$("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
+$("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("cloudBackupSaveBtn")?.addEventListener("click",saveCloudBackup);$("cloudBackupRestoreBtn")?.addEventListener("click",restoreCloudBackup);$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
 const PAGE_GUIDES={
  home:["داشبورد","در این صفحه خلاصه وضعیت بازار، تغییرات مهم و نمودار بیت‌کوین را می‌بینی. برای جزئیات بیشتر از منوی «بازار و تحلیل» استفاده کن."],
  markets:["بازار و تحلیل","رمزارز را جست‌وجو کن، بازه زمانی را تغییر بده و تحلیل شاخص‌ها را ببین. ابزار بک‌تست در بخش ابزارهای پیشرفته قرار دارد."],
@@ -610,9 +699,10 @@ window.addEventListener("marketpilot-user",event=>{
  const identity=event.detail||{};
  if(identity.name)book.profile.name=String(identity.name).slice(0,32);
  if(identity.email)book.profile.email=String(identity.email).slice(0,100);
- save();renderProfile();
+ save();renderProfile();updateCloudBackupUi();
 });
 window.addEventListener("marketpilot-auth-ready",()=>{
+ updateCloudBackupUi();
  if(!state.lastScanAt)scan(true);
 });
 window.addEventListener("marketpilot-onboarding-complete",event=>{
@@ -622,7 +712,7 @@ window.addEventListener("marketpilot-onboarding-complete",event=>{
 });
 if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));
 applyMode(appMode,false);
-renderProfile();renderPortfolio();renderPilot();renderBackupStatus();
+renderProfile();renderPortfolio();renderPilot();renderBackupStatus();updateCloudBackupUi();
 if(IS_ANDROID_NATIVE_APP&&window.MarketPilotExchange)initializeBinanceAccount();
 
 const cachedMarket=window.MarketCache?.load();
