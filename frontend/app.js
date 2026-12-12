@@ -996,6 +996,19 @@ $("refreshBinanceBtn").addEventListener("click",refreshBinanceAccount);
 $("disconnectBinanceBtn").addEventListener("click",disconnectBinanceAccount);
 $("saveBinanceCredentialsBtn").addEventListener("click",connectBinanceAccount);
 window.addEventListener("marketpilot-exchange-ready",initializeBinanceAccount);
+$("connectBinanceTestnetBtn").addEventListener("click",()=> $("binanceTestnetConnectDialog").showModal());
+$("refreshBinanceTestnetBtn").addEventListener("click",refreshBinanceTestnetAccount);
+$("disconnectBinanceTestnetBtn").addEventListener("click",disconnectBinanceTestnet);
+$("saveBinanceTestnetCredentialsBtn").addEventListener("click",connectBinanceTestnet);
+$("placeBinanceTestnetOrderBtn").addEventListener("click",placeBinanceTestnetOrder);
+$("queryBinanceTestnetOrderBtn").addEventListener("click",()=>queryBinanceTestnetOrder(false));
+$("cancelBinanceTestnetOrderBtn").addEventListener("click",cancelBinanceTestnetOrder);
+window.addEventListener("marketpilot-exchange-ready",initializeBinanceTestnet);
+$("binanceTestnetConnectDialog").addEventListener("close",()=>{
+ $("binanceTestnetApiKey").value="";
+ $("binanceTestnetApiSecret").value="";
+ $("binanceTestnetConnectDialogStatus").textContent="";
+});
 $("binanceConnectDialog").addEventListener("close",()=>{
  $("binanceApiKey").value="";
  $("binanceApiSecret").value="";
@@ -1074,6 +1087,7 @@ if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("lo
 applyMode(appMode,false);
 renderProfile();renderPortfolio();renderPilot();renderBackupStatus();updateCloudBackupUi();
 if(IS_ANDROID_NATIVE_APP&&window.MarketPilotExchange)initializeBinanceAccount();
+if(IS_ANDROID_NATIVE_APP&&window.MarketPilotTestnet)initializeBinanceTestnet();
 
 const cachedMarket=window.MarketCache?.load();
 if(cachedMarket){
