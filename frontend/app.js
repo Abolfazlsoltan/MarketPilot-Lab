@@ -2,12 +2,12 @@
 document.body.dataset.marketpilotAppBooted="1";
 const $=id=>document.getElementById(id);
 const ACTIVE_ACCOUNT_KEY=(()=>{try{return localStorage.getItem("marketpilot.activeUser.v1")||"guest";}catch(_){return"guest";}})();
-const KEY="marketpilot.local.v2."+ACTIVE_ACCOUNT_KEY.replace(/[^a-zA-Z0-9._-]/g,"_"), INITIAL=10000, PAPER_FEE_RATE=0.001, BACKUP_STAMP_KEY="marketpilot.backup.last-export-request.v1";
+const KEY="marketpilot.local.v2."+ACTIVE_ACCOUNT_KEY.replace(/[^a-zA-Z0-9._-]/g,"_"), INITIAL=10000, PAPER_FEE_RATE=0.001, PAPER_SLIPPAGE_RATE=0.0005, BACKUP_STAMP_KEY="marketpilot.backup.last-export-request.v1";
 const MODE_KEY="marketpilot.mode.v1";
 function getModeStorage(){try{return window.localStorage;}catch(_){return null;}}
 let appMode=window.MarketMode?window.MarketMode.load(getModeStorage(),MODE_KEY):"live";
 const isPaperMode=()=>Boolean(window.MarketMode&&window.MarketMode.canSimulate(appMode));
-const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0,dataTimeframe:null,paperPilotRunning:false,pilotCycleBusy:false,pilotRunOncePending:false};
+const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,scanning:false,scanAgain:false,timer:null,refreshTimer:null,lastScanAt:0,dataTimeframe:null,paperPilotRunning:false,pilotCycleBusy:false,pilotRunOncePending:false,marketSocket:null,marketSocketRetryTimer:null,marketSocketRetryDelay:1000,marketSocketSymbolsKey:"",marketStreamRenderTimer:null,marketStreamStatus:"stopped",marketStreamLastUpdateAt:0};
 const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fa=n=>Number(n||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -83,6 +83,91 @@ const changeText=n=>{const x=Number(n);if(!Number.isFinite(x))return "—";retur
 const compactUsd=n=>{const x=Number(n);if(!Number.isFinite(x)||x<0)return "—";if(x>=1e9)return (x/1e9).toFixed(2)+"B";if(x>=1e6)return (x/1e6).toFixed(2)+"M";if(x>=1e3)return (x/1e3).toFixed(1)+"K";return money(x);};
 const confidenceText=v=>v==="high"?"بالا":v==="medium"?"متوسط":"پایین";
 function metrics(){const px=prices();let value=0;for(const [s,p] of Object.entries(book.positions))value+=p.amount*(px[s]||p.lastPrice||p.avgPrice)*(1-PAPER_FEE_RATE);const equity=book.cash+value;return {px,value,equity,pnl:equity-book.startingCash-book.externalFlows};}
+function isFreshStreamQuote(row){return Boolean(window.MarketStream&&window.MarketStream.isFreshQuote(row,Date.now()));}
+function paperMarketFill(row,side){
+ if(!isFreshStreamQuote(row))return null;
+ const reference=Number(side==="buy"?row.ask:row.bid);
+ if(!Number.isFinite(reference)||reference<=0)return null;
+ const price=reference*(side==="buy"?1+PAPER_SLIPPAGE_RATE:1-PAPER_SLIPPAGE_RATE);
+ return {reference,price,slippage:Math.abs(price-reference),bid:Number(row.bid),ask:Number(row.ask),quoteAt:Number(row.tickerUpdatedAt)};
+}
+function updateLiveBtcSummary(){
+ const btc=state.rows.find(x=>x.symbol==="BTC/USDT");
+ if(!btc||!Number.isFinite(Number(btc.price))||Number(btc.price)<=0)return;
+ $("btcPrice").textContent="$"+priceText(btc.price);
+ $("btcChange").textContent=changeText(btc.change_24h);
+ $("btcChange").className=Number(btc.change_24h)>=0?"positive":"negative";
+}
+function scheduleStreamRender(){
+ if(state.marketStreamRenderTimer)return;
+ state.marketStreamRenderTimer=setTimeout(()=>{
+  state.marketStreamRenderTimer=null;
+  const active=document.querySelector(".view.active")?.dataset.page;
+  if(active==="markets")renderMarket();
+  else if(active==="home"){updateLiveBtcSummary();renderHomeOpportunities();}
+  else if(active==="portfolio")renderPortfolio();
+  else if(active==="assistant")renderPilot();
+  if(state.marketStreamStatus==="connected")$("scanStatus").textContent="فید لحظه‌ای متصل · قیمت‌ها پیوسته به‌روز می‌شوند";
+ },700);
+}
+function stopMarketStream(){
+ if(state.marketSocketRetryTimer){clearTimeout(state.marketSocketRetryTimer);state.marketSocketRetryTimer=null;}
+ const socket=state.marketSocket;state.marketSocket=null;
+ if(socket){socket.onopen=null;socket.onmessage=null;socket.onerror=null;socket.onclose=null;try{if(socket.readyState<2)socket.close();}catch(_){}}
+}
+function scheduleMarketStreamRetry(){
+ if(state.marketSocketRetryTimer||document.hidden||!navigator.onLine||!window.MarketStream)return;
+ const delay=state.marketSocketRetryDelay;
+ state.marketSocketRetryDelay=Math.min(30000,state.marketSocketRetryDelay*2);
+ state.marketSocketRetryTimer=setTimeout(()=>{state.marketSocketRetryTimer=null;startMarketStream();},delay);
+ $("scanStatus").textContent="فید لحظه‌ای قطع شد · تلاش دوباره";
+}
+function shouldRunProtectiveExit(row){
+ if(!state.paperPilotRunning||!isPaperMode()||state.pilotCycleBusy)return false;
+ const position=book.positions[row.symbol];
+ if(!position||!Number.isFinite(Number(position.amount))||Number(position.amount)<=0)return false;
+ const rules=normalizePilotSettings(book.pilotSettings);
+ const bid=Number(row.bid),price=Number.isFinite(bid)&&bid>0?bid:Number(row.price);
+ if(!Number.isFinite(price)||price<=0)return false;
+ return (rules.stopLossPct>0&&price<=Number(position.avgPrice)*(1-rules.stopLossPct))||
+  (rules.takeProfitPct>0&&price>=Number(position.avgPrice)*(1+rules.takeProfitPct));
+}
+function updateOpenTradeQuote(row){
+ if(!state.trade||state.trade.symbol!==row.symbol||!$("tradeDialog").open)return;
+ const fill=paperMarketFill(row,state.trade.side);
+ if(!fill){$("confirmTrade").disabled=true;$("tradeEstimate").textContent="قیمت لحظه‌ای معتبر قطع شده؛ سفارش تا دریافت مظنه تازه متوقف است.";return;}
+ $("confirmTrade").disabled=false;$("tradePrice").value=String(fill.reference);estimate();
+}
+function handleMarketStreamMessage(socket,event){
+ if(state.marketSocket!==socket)return;
+ const update=window.MarketStream.parseTickerMessage(event.data,state.rows.map(row=>row.symbol),Date.now());
+ if(!update)return;
+ const index=state.rows.findIndex(row=>row.symbol===update.symbol);
+ if(index<0)return;
+ const next=window.MarketStream.applyTicker(state.rows[index],update);
+ if(!next)return;
+ state.rows[index]=next;state.marketStreamLastUpdateAt=Date.now();
+ updateOpenTradeQuote(next);
+ if(shouldRunProtectiveExit(next))runPilotCycle(true,{allowEntries:false});
+ scheduleStreamRender();
+}
+function startMarketStream(){
+ if(!window.MarketStream||typeof WebSocket!=="function"){$("scanStatus").textContent="فید لحظه‌ای پشتیبانی نمی‌شود · اسکن دوره‌ای فعال است";return;}
+ if(document.hidden||$("applicationShell")?.hidden||!navigator.onLine)return;
+ const symbols=window.MarketStream.normalizeSymbols(state.rows.map(row=>row.symbol));
+ const url=window.MarketStream.buildCombinedTickerUrl(symbols);
+ if(!url)return;
+ const key=symbols.join(",");
+ if(key!==state.marketSocketSymbolsKey){stopMarketStream();state.marketSocketSymbolsKey=key;state.marketSocketRetryDelay=1000;}
+ if(state.marketSocket&&(state.marketSocket.readyState===WebSocket.CONNECTING||state.marketSocket.readyState===WebSocket.OPEN))return;
+ try{
+  const socket=new WebSocket(url);state.marketSocket=socket;
+  socket.onopen=()=>{if(state.marketSocket!==socket)return;state.marketSocketRetryDelay=1000;state.marketStreamStatus="connected";$("scanStatus").textContent="فید لحظه‌ای متصل · قیمت‌ها پیوسته به‌روز می‌شوند";};
+  socket.onmessage=event=>handleMarketStreamMessage(socket,event);
+  socket.onerror=()=>{if(state.marketSocket===socket)$("scanStatus").textContent="اختلال در فید لحظه‌ای · تلاش برای اتصال دوباره";};
+  socket.onclose=()=>{if(state.marketSocket!==socket)return;state.marketSocket=null;state.marketStreamStatus="reconnecting";scheduleMarketStreamRetry();};
+ }catch(error){state.marketSocket=null;state.marketStreamStatus="reconnecting";scheduleMarketStreamRetry();}
+}
 function renderProfile(){const n=book.profile.name||"معامله‌گر";$("welcomeName").textContent=n;$("accountName").textContent=n;$("accountEmail").textContent=book.profile.email||"پروفایل محلی";if($("sidebarAccountName"))$("sidebarAccountName").textContent=n;if($("sidebarAccountEmail"))$("sidebarAccountEmail").textContent=book.profile.email||"حساب این دستگاه";}
 function renderPortfolio(){const m=metrics(),keys=Object.keys(book.positions),wins=book.closedTrades.filter(t=>t.pnl>0).length;$("equity").textContent="$"+money(m.equity);$("cash").textContent="$"+money(book.cash);$("totalPnl").textContent=(m.pnl>=0?"+$":"-$")+money(Math.abs(m.pnl));$("totalPnl").className=m.pnl>=0?"positive":"negative";$("pnlPercent").textContent=fa(book.startingCash?m.pnl/book.startingCash*100:0)+"٪ بازده";$("openPositions").textContent=fa(keys.length);$("practiceBalance").textContent="$"+money(book.cash);$("tradeCount").textContent=fa(book.history.filter(t=>t.side==="BUY"||t.side==="SELL").length);$("winCount").textContent=fa(wins);$("winRate").textContent=book.closedTrades.length?fa(wins/book.closedTrades.length*100)+"٪":"—";$("positionCount").textContent=fa(keys.length)+" موقعیت";
 $("positions").innerHTML=keys.length?keys.map(s=>{const p=book.positions[s],price=m.px[s]||p.lastPrice||p.avgPrice,pnl=(price-p.avgPrice)*p.amount,risk=normalizePilotSettings(book.pilotSettings),stop=risk.stopLossPct>0?"حد ضرر "+money(p.avgPrice*(1-risk.stopLossPct)):"حد ضرر خاموش",target=risk.takeProfitPct>0?"هدف سود "+money(p.avgPrice*(1+risk.takeProfitPct)):"هدف سود خاموش";return '<div class="position"><div><b>'+esc(s)+'</b><small>میانگین خرید: '+money(p.avgPrice)+'</small><small>قواعد خروج خودکار: '+stop+' · '+target+'</small></div><div style="text-align:left"><b>'+money(p.amount)+' واحد</b><small class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+money(pnl)+' USDT</small></div></div>';}).join(""):'<div class="empty empty-illustrated"><svg class="empty-illustration"><use href="/static/ui-illustrations.svg#portfolio-empty"/></svg><b>هنوز موقعیتی نداری</b><small>پس از انجام یک معامله آزمایشی، دارایی‌ها اینجا نمایش داده می‌شوند.</small></div>';
