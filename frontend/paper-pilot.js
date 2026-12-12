@@ -9,6 +9,8 @@
     maxPositionPct: 0.20,
     maxPositions: 3,
     minimumBuyScore: 1.6,
+    stopLossPct: 0.03,
+    takeProfitPct: 0.06,
   });
 
   function finitePositive(value) {
@@ -22,55 +24,83 @@
     return ["1h", "4h", "1d"].every((tf) => timeframes[tf] && timeframes[tf].enough === true);
   }
 
+  function freshExecutionPrice(row) {
+    return Boolean(row && !row.error && !row.stale && !row.ticker_error && finitePositive(row.price));
+  }
+
   function evaluateCycle(input) {
     const config = { ...DEFAULTS, ...(input && input.settings || {}) };
+    const stopLossPct = Number.isFinite(Number(config.stopLossPct)) &&
+      Number(config.stopLossPct) >= 0 && Number(config.stopLossPct) <= 0.20
+      ? Number(config.stopLossPct) : 0;
+    const takeProfitPct = Number.isFinite(Number(config.takeProfitPct)) &&
+      Number(config.takeProfitPct) >= 0 && Number(config.takeProfitPct) <= 0.50
+      ? Number(config.takeProfitPct) : 0;
     const rows = Array.isArray(input && input.rows) ? input.rows : [];
-    const positions = input && input.positions && typeof input.positions === "object"
-      ? input.positions : {};
+    const positions = input && input.positions && typeof input.positions === "object" ? input.positions : {};
     const initialCash = Number(input && input.cash);
     const equity = Number(input && input.equity);
     const actions = [];
     const notes = [];
 
-    if (!Number.isFinite(initialCash) || initialCash < 0 ||
-        !Number.isFinite(equity) || equity <= 0) {
+    if (!Number.isFinite(initialCash) || initialCash < 0 || !Number.isFinite(equity) || equity <= 0) {
       return { actions, status: "blocked", reason: "موجودی یا ارزش حساب معتبر نیست.", notes };
     }
 
-    const freshRows = new Map(
-      rows.filter(decisionReady).map((row) => [row.symbol, row])
+    const freshPriceRows = new Map(rows.filter(freshExecutionPrice).map((row) => [row.symbol, row]));
+    const freshRows = new Map(rows.filter(decisionReady).map((row) => [row.symbol, row]));
+    const hasOpenPositionQuote = Object.keys(positions).some((symbol) =>
+      freshPriceRows.has(symbol) &&
+      finitePositive(positions[symbol] && positions[symbol].amount) &&
+      finitePositive(positions[symbol] && positions[symbol].avgPrice)
     );
-    if (!freshRows.size) {
+    if (!freshRows.size && !hasOpenPositionQuote) {
       return {
         actions,
         status: "insufficient_data",
-        reason: "قیمت تازه و دادهٔ کامل سه بازهٔ زمانی برای تصمیم‌گیری موجود نیست.",
-        notes: ["دادهٔ ذخیره‌شده، ناقص یا بدون قیمت تازه برای معاملهٔ آزمایشی استفاده نشد."],
+        reason: "برای ورود، دادهٔ کامل سه بازه لازم است؛ برای کنترل حد ضرر و حد سود نیز قیمت تازهٔ همان دارایی لازم است.",
+        notes: ["دادهٔ ذخیره‌شده یا قیمتِ بدون تأیید تازه برای معامله استفاده نشد."],
       };
     }
 
     let availableCash = initialCash;
     const sold = new Set();
 
-    // Close only existing paper positions when all timeframes agree on a SELL signal.
+    // Protective exits use a fresh ticker quote even when one indicator timeframe is incomplete.
+    // They are evaluated only while the local paper manager is running; they are not exchange-side orders.
     for (const [symbol, position] of Object.entries(positions)) {
-      const row = freshRows.get(symbol);
-      if (!row || row.signal !== "SELL" || !finitePositive(position && position.amount)) continue;
-      const executionPrice = Number(row.price) * (1 - config.slippageRate);
+      const row = freshPriceRows.get(symbol);
+      if (!row || !finitePositive(position && position.amount) || !finitePositive(position && position.avgPrice)) continue;
+
       const amount = Number(position.amount);
+      const costBasis = Number(position.avgPrice);
+      const observedPrice = Number(row.price);
+      let exitReason = "";
+      let reason = "";
+
+      if (stopLossPct > 0 && observedPrice <= costBasis * (1 - stopLossPct)) {
+        exitReason = "stop_loss";
+        reason = "حد ضرر فعال شد؛ قیمت تازهٔ بازار به آستانهٔ افت تعیین‌شده نسبت به بهای تمام‌شده رسید.";
+      } else if (takeProfitPct > 0 && observedPrice >= costBasis * (1 + takeProfitPct)) {
+        exitReason = "take_profit";
+        reason = "هدف سود فعال شد؛ قیمت تازهٔ بازار به آستانهٔ سود تعیین‌شده نسبت به بهای تمام‌شده رسید.";
+      } else {
+        const analysisRow = freshRows.get(symbol);
+        if (analysisRow && analysisRow.signal === "SELL") {
+          exitReason = "signal";
+          reason = "سیگنال نزولی هم‌جهت در داده‌های کامل یک‌ساعته، چهارساعته و روزانه؛ بستن موقعیت مجازی.";
+        }
+      }
+
+      if (!exitReason) continue;
+      const executionPrice = observedPrice * (1 - config.slippageRate);
       const gross = amount * executionPrice;
       const fee = gross * config.feeRate;
       availableCash += gross - fee;
       sold.add(symbol);
       actions.push({
-        side: "SELL",
-        symbol,
-        amount,
-        price: executionPrice,
-        gross,
-        fee,
-        score: Number(row.score || 0),
-        reason: "سیگنال نزولی هم‌جهت در داده‌های کامل یک‌ساعته، چهارساعته و روزانه؛ بستن موقعیت مجازی.",
+        side: "SELL", symbol, amount, price: executionPrice, gross, fee,
+        score: Number(row.score || 0), exitReason, reason,
       });
     }
 
@@ -110,31 +140,22 @@
       slots -= 1;
       held.add(row.symbol);
       actions.push({
-        side: "BUY",
-        symbol: row.symbol,
-        amount,
-        price: executionPrice,
-        gross,
-        fee,
+        side: "BUY", symbol: row.symbol, amount, price: executionPrice, gross, fee,
         score: Number(row.score),
         reason: "هم‌جهتی مثبتِ چهارساعته و روزانه به‌همراه امتیاز کل واجد شرط؛ خرید آزمایشی با سقف اندازهٔ موقعیت.",
       });
     }
 
     const reason = actions.length
-      ? "تصمیم این نوبت با قواعد ثابت، سقف موقعیت، ذخیرهٔ نقدی، کارمزد و لغزش قیمت محاسبه شد."
+      ? "تصمیم این نوبت با قواعد ثابت، سقف موقعیت، ذخیرهٔ نقدی، حدهای خروج، کارمزد و لغزش قیمت محاسبه شد."
       : notes[0] || "در این نوبت شرط ورود یا خروج کامل برقرار نبود؛ هیچ معامله‌ای ثبت نشد.";
 
     return {
-      actions,
-      status: actions.length ? "actions" : "no_action",
-      reason,
-      notes,
-      freshSymbols: freshRows.size,
+      actions, status: actions.length ? "actions" : "no_action", reason, notes,
+      freshSymbols: freshRows.size, freshPriceSymbols: freshPriceRows.size,
       openPositionsAfter: remaining.length + actions.filter((action) => action.side === "BUY").length,
     };
   }
-
-  root.PaperPilot = { DEFAULTS, decisionReady, evaluateCycle };
+  root.PaperPilot = { DEFAULTS, decisionReady, freshExecutionPrice, evaluateCycle };
   if (typeof module !== "undefined" && module.exports) module.exports = root.PaperPilot;
 })(typeof window !== "undefined" ? window : globalThis);
