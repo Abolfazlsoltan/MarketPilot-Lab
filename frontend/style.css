@@ -551,6 +551,10 @@ select:focus-visible, textarea:focus-visible {
   border:1px solid #31566a; border-radius:10px;
   color:#bcd3e2; background:#11263a; font-size:9px; line-height:1.8;
 }
+.backup-status[data-tone="success"] { border-color:#286b58; color:#b5edda; background:#12352d; }
+.backup-status[data-tone="warning"] { border-color:#76613b; color:#f0d7a5; background:#332b1d; }
+.backup-status[data-tone="error"] { border-color:#75494b; color:#f2c0c3; background:#351f27; }
+.settings-icon svg { width:18px; height:18px; }
 .guide-block {
   margin:12px 0; padding:12px;
   border:1px solid var(--line); border-radius:12px; background:#102136;

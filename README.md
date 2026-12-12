@@ -1,6 +1,6 @@
 # MarketPilot Lab
 
-MarketPilot is a Persian-first learning environment for inspecting public crypto-market data, understanding simple technical indicators, and testing ideas with a **virtual portfolio only**. It does not connect to exchange accounts, submit real orders, or move real money.
+MarketPilot is a Persian-first learning environment for inspecting public crypto-market data, understanding simple technical indicators, and testing ideas with a **virtual portfolio only**. The Android app can optionally read Binance Spot balances with a locally encrypted, read-only API key; it does not submit real orders or move real money.
 
 ## What the app does
 
@@ -9,8 +9,8 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 - Provides a local paper portfolio with virtual balances, positions, P&L and a practice journal.
 - Includes a phone-side paper-pilot manager that ranks eligible public-market signals, opens/closes virtual positions under position-size and cash-reserve limits, applies simulated fees/slippage, and records the reason for every decision.
 - Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
-- Stores the local practice profile and portfolio in the app/browser storage. Use the JSON backup before clearing app data or moving to another device.
-- Provides a Persian provider directory in Settings. It opens official exchange, open-banking and payment-provider onboarding pages in the system browser; opening a provider page is not represented as a successful connection.
+- Stores the practice profile and portfolio locally. Supports password-encrypted file backups and an optional manually-triggered, end-to-end encrypted Supabase backup for signed-in accounts. Neither backup contains exchange API credentials.
+- Provides a Persian provider directory in the dedicated Connections section. It opens official exchange, open-banking and payment-provider onboarding pages in the system browser; opening a provider page is not represented as a successful connection.
 - Packages the chart library locally in the Android app; the Android WebView does not need to fetch the chart script from a CDN at runtime.
 
 Signals and backtests are educational tools, not investment recommendations or predictions. The Android app is paper-only; no real exchange orders or payments are implemented.
@@ -27,7 +27,7 @@ The first-run screen supports email/password registration, email/password sign-i
 
 Google OAuth opens the system browser in Android and returns through the registered custom URL scheme. The returned authorization code is exchanged by Supabase Auth (PKCE). Browser and Windows builds use the web redirect URL.
 
-**Important data boundary:** Supabase currently authenticates users; MarketPilot's practice portfolio and settings remain locally stored on each device, separated by signed-in user. They are not yet cloud-synchronized and this auth setup does not create a cloud database, server-side user profile, or shared multi-device wallet. Local guest mode is also device-only.
+**Important data boundary:** Supabase authenticates users. The practice portfolio and settings remain local-first and separated by signed-in user. After you apply the optional cloud-backup SQL migration, you can manually save or restore an end-to-end encrypted backup; this is not automatic multi-device synchronization or a shared wallet. Guest mode remains device-only.
 
 ## Run on Windows
 
@@ -96,7 +96,7 @@ The Android workflow assigns an increasing **versionCode** from its GitHub Actio
 
 ## Data and privacy
 
-The virtual portfolio is local to this app installation. It is not a custodial wallet, exchange account, or cloud-synced profile. Clearing app storage or uninstalling the app may remove local practice data. Export a JSON backup before doing so.
+The virtual portfolio is local-first and is not a custodial wallet, exchange account, or automatically cloud-synced profile. You can manually create an encrypted cloud backup after the Supabase table migration is installed. Clearing app storage or uninstalling the app may remove the local copy; keep an independent encrypted backup.
 
 ## Local paper-pilot manager
 
@@ -104,7 +104,7 @@ The Android app does not need a FastAPI server for portfolio simulation. The Per
 
 The local engine is deterministic and inspectable; it is not a generative language model. It only opens or closes virtual spot positions when the 1h, 4h and 1d data are complete and current. Default controls limit each new position to 20% of account equity, reserve 15% as cash, cap the portfolio at three open positions, use a 10 USDT simulated minimum order, and include 0.1% simulated fees plus 0.05% slippage on each side. The user can set the initial virtual balance and adjust the position cap and cash reserve. A 15% drawdown from the observed equity peak pauses the automation.
 
-All balance, position and journal records stay in the app's local storage. No exchange account, wallet, API key, deposit, withdrawal or real order is used. Back up the local data before clearing Android app storage.
+All balance, position and journal records stay in the app's local storage unless the user explicitly creates an encrypted cloud backup. Cloud backup encrypts the data on the device with a user-supplied passphrase before upload; the passphrase is never stored. No exchange API key is included. No wallet, deposit, withdrawal or real order is used. Back up the local data before clearing Android app storage.
 
 The external text-assistant panel has been replaced by this local decision workflow. No external model API is called from the Android app. Third-party model APIs have provider-specific age, audience, billing and data-use terms; the current Google Gemini API terms, for example, require API users to be at least 18 and prohibit API clients directed to or likely to be accessed by under-18 users. Unpaid Gemini API content may also be used to improve Google's products and reviewed by people. For these reasons Gemini is not embedded in this app. See the [Gemini API Additional Terms](https://aistudio.google.com/docs/terms) and [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing).
 
@@ -135,3 +135,8 @@ GitHub Actions also runs the test suite, Python compilation and JavaScript synta
 - esbuild — MIT License (build-time dependency).
 
 See THIRD_PARTY_NOTICES.md and the license copies packaged with the Android web assets.
+
+
+## Encrypted cloud backup
+
+After Supabase Auth is configured, run the SQL migration in `supabase/migrations/202612120001_marketpilot_cloud_backups.sql` once in the Supabase SQL Editor. The Settings page then offers two explicit actions: save an encrypted backup or restore the last backup for the signed-in user. Each user row is protected by RLS. Backups are encrypted on-device with AES-256-GCM before upload, and the passphrase is never sent to Supabase. This is intentionally a manual backup/restore flow, not automatic sync; restoring replaces the current local practice book after a confirmation prompt. See [the cloud-backup guide](docs/CLOUD_BACKUP.md).
