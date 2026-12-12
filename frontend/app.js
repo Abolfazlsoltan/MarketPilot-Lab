@@ -637,6 +637,209 @@ async function disconnectBinanceAccount(){
  }catch(error){setBinanceStatus(String(error?.message||"حذف کلید ناموفق بود."),"error");}
  finally{button.disabled=false;}
 }
+
+function setBinanceTestnetStatus(message,tone="neutral"){
+ const node=$("binanceTestnetStatus");
+ if(!node)return;
+ node.textContent=message;
+ node.dataset.tone=tone;
+}
+function updateBinanceTestnetControls(connected){
+ $("connectBinanceTestnetBtn").hidden=connected;
+ $("refreshBinanceTestnetBtn").hidden=!connected;
+ $("disconnectBinanceTestnetBtn").hidden=!connected;
+ $("placeBinanceTestnetOrderBtn").disabled=!connected;
+ $("queryBinanceTestnetOrderBtn").disabled=!connected;
+ $("cancelBinanceTestnetOrderBtn").disabled=!connected;
+}
+function renderBinanceTestnetBalances(result){
+ const host=$("binanceTestnetBalances");
+ if(!host)return;
+ host.replaceChildren();
+ const rows=Array.isArray(result?.balances)?result.balances:[];
+ if(!rows.length){
+  const empty=document.createElement("p");empty.className="helper";
+  empty.textContent="در حساب آزمایشی موجودی غیرصفر نمایش داده نشد.";
+  host.appendChild(empty);
+ }else{
+  rows.forEach(item=>{
+   const row=document.createElement("div");row.className="exchange-balance-row";
+   const asset=document.createElement("b");asset.className="exchange-balance-asset";asset.textContent=String(item.asset||"—");
+   const total=document.createElement("strong");total.textContent=formatAssetAmount(item.total);
+   const detail=document.createElement("small");detail.textContent="آزاد: "+formatAssetAmount(item.free)+" · قفل‌شده: "+formatAssetAmount(item.locked);
+   const values=document.createElement("div");values.className="exchange-balance-values";values.append(total,detail);
+   row.append(asset,values);host.appendChild(row);
+  });
+ }
+ host.hidden=false;
+}
+function renderBinanceTestnetOrder(order){
+ const statusNames={
+  NEW:"باز و در انتظار اجرا",
+  PARTIALLY_FILLED:"بخشی اجرا شده؛ باقی سفارش باز است",
+  FILLED:"کامل اجرا شده",
+  CANCELED:"لغو شده",
+  PENDING_CANCEL:"در انتظار لغو",
+  REJECTED:"رد شده",
+  EXPIRED:"منقضی شده",
+  EXPIRED_IN_MATCH:"منقضی در تطبیق"
+ };
+ const side=order.side==="BUY"?"خرید":"فروش";
+ const time=Number(order.transactTime)>0?new Date(Number(order.transactTime)).toLocaleString("fa-IR"):"—";
+ $("binanceTestnetOrderId").value=String(order.orderId||"");
+ $("binanceTestnetSymbol").value=String(order.symbol||$("binanceTestnetSymbol").value);
+ $("binanceTestnetLastOrder").textContent=
+  side+" "+String(order.symbol||"")+" · وضعیت: "+(statusNames[order.status]||String(order.status||"نامشخص"))+
+  " · مقدار اجراشده: "+formatAssetAmount(order.executedQty||"0")+
+  " از "+formatAssetAmount(order.origQty||"0")+
+  " · قیمت Limit: "+formatAssetAmount(order.price||"0")+
+  " · شناسه: "+String(order.orderId||"—")+
+  (time!=="—"?" · "+time:"");
+ const open=order.status==="NEW"||order.status==="PARTIALLY_FILLED";
+ $("cancelBinanceTestnetOrderBtn").disabled=!open;
+ $("queryBinanceTestnetOrderBtn").disabled=false;
+ return open;
+}
+async function refreshBinanceTestnetAccount(){
+ const exchange=window.MarketPilotTestnet;
+ if(!IS_ANDROID_NATIVE_APP||!exchange){setBinanceTestnetStatus("اتصال Spot Testnet فقط در APK اندروید در دسترس است.","warning");return;}
+ const button=$("refreshBinanceTestnetBtn");
+ if(button){button.disabled=true;button.textContent="در حال دریافت…";}
+ setBinanceTestnetStatus("در حال دریافت موجودی مجازی از سرور Spot Testnet…");
+ try{
+  const result=await exchange.fetchAccount();
+  if(!result||result.environment!=="SPOT_TESTNET"||result.canTrade!==true)throw new Error("محیط آزمایشی یا مجوز معامله تأیید نشد.");
+  renderBinanceTestnetBalances(result);
+  updateBinanceTestnetControls(true);
+  const updated=new Date(Number(result.updatedAt)||Date.now()).toLocaleString("fa-IR");
+  setBinanceTestnetStatus("حساب آزمایشی متصل است؛ موجودی مجازی دریافت شد · "+updated,"success");
+ }catch(error){
+  $("binanceTestnetBalances").replaceChildren();$("binanceTestnetBalances").hidden=true;
+  updateBinanceTestnetControls(false);
+  setBinanceTestnetStatus(String(error?.message||"دریافت حساب آزمایشی ناموفق بود."),"error");
+ }finally{if(button){button.disabled=false;button.textContent="به‌روزرسانی موجودی آزمایشی";}}
+}
+async function initializeBinanceTestnet(){
+ if(!IS_ANDROID_NATIVE_APP)return;
+ const exchange=window.MarketPilotTestnet;
+ if(!exchange){setBinanceTestnetStatus("افزونه امن Testnet بارگذاری نشده است؛ برنامه را به‌روزرسانی کن.","error");return;}
+ try{
+  const status=await exchange.hasCredentials();
+  const connected=Boolean(status?.connected);
+  updateBinanceTestnetControls(connected);
+  if(connected)await refreshBinanceTestnetAccount();
+  else setBinanceTestnetStatus("هنوز کلید Spot Testnet متصل نشده است. کلید را فقط از پرتال رسمی Testnet بساز.");
+ }catch(error){updateBinanceTestnetControls(false);setBinanceTestnetStatus(String(error?.message||"وضعیت اتصال Testnet خوانده نشد."),"error");}
+}
+async function connectBinanceTestnet(){
+ const exchange=window.MarketPilotTestnet;
+ const apiKey=$("binanceTestnetApiKey").value.trim();
+ const apiSecret=$("binanceTestnetApiSecret").value.trim();
+ if(!exchange){setBinanceTestnetStatus("افزونه Testnet فقط در نسخه APK اندروید فعال است.","error");return;}
+ if(apiKey.length<16||apiSecret.length<16){
+  $("binanceTestnetConnectDialogStatus").textContent="Testnet API Key و API Secret را کامل وارد کن.";return;
+ }
+ const button=$("saveBinanceTestnetCredentialsBtn");
+ button.disabled=true;button.textContent="در حال بررسی مستقیم Testnet…";
+ $("binanceTestnetConnectDialogStatus").textContent="کلید فقط با میزبان Spot Testnet بررسی می‌شود.";
+ try{
+  const saved=await exchange.saveCredentials({apiKey,apiSecret});
+  if(!saved||saved.environment!=="SPOT_TESTNET"||saved.canTrade!==true)throw new Error("اتصال یا مجوز معامله Spot Testnet تأیید نشد.");
+  $("binanceTestnetConnectDialog").close();
+  updateBinanceTestnetControls(true);
+  setBinanceTestnetStatus("کلید جداگانه Testnet با Android Keystore رمزگذاری شد؛ موجودی در حال دریافت است.","success");
+  await refreshBinanceTestnetAccount();
+ }catch(error){
+  $("binanceTestnetConnectDialogStatus").textContent=String(error?.message||"ذخیره امن کلید Testnet ناموفق بود.");
+  setBinanceTestnetStatus(String(error?.message||"اتصال Testnet ناموفق بود."),"error");
+ }finally{
+  $("binanceTestnetApiKey").value="";$("binanceTestnetApiSecret").value="";
+  button.disabled=false;button.textContent="بررسی و ذخیره امن Testnet";
+ }
+}
+async function disconnectBinanceTestnet(){
+ const exchange=window.MarketPilotTestnet;
+ if(!exchange)return;
+ if(!confirm("کلیدهای Spot Testnet رمزگذاری‌شده از همین دستگاه حذف شوند؟ سفارش‌های قبلی در حساب Testnet باقی می‌مانند."))return;
+ const button=$("disconnectBinanceTestnetBtn");button.disabled=true;
+ try{
+  await exchange.clearCredentials();
+  $("binanceTestnetBalances").replaceChildren();$("binanceTestnetBalances").hidden=true;
+  $("binanceTestnetOrderId").value="";
+  $("binanceTestnetLastOrder").textContent="اتصال آزمایشی حذف شد. سفارش‌های Testnet در سرور صرافی باقی می‌مانند.";
+  updateBinanceTestnetControls(false);
+  setBinanceTestnetStatus("کلید Testnet از این دستگاه حذف شد؛ سفارش‌های قبلی در حساب آزمایشی صرافی باقی می‌مانند.","success");
+ }catch(error){setBinanceTestnetStatus(String(error?.message||"حذف کلید Testnet ناموفق بود."),"error");}
+ finally{button.disabled=false;}
+}
+async function placeBinanceTestnetOrder(){
+ const exchange=window.MarketPilotTestnet;
+ if(!exchange){setBinanceTestnetStatus("افزونه Testnet در دسترس نیست.","error");return;}
+ const symbol=$("binanceTestnetSymbol").value.trim().toUpperCase();
+ const side=$("binanceTestnetSide").value;
+ const quantity=$("binanceTestnetQuantity").value.trim();
+ const price=$("binanceTestnetPrice").value.trim();
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol)||!(side==="BUY"||side==="SELL")||
+    !/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(quantity)||
+    !/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/.test(price)||
+    !(Number(quantity)>0)||!(Number(price)>0)){
+  $("binanceTestnetOrderStatus").textContent="نماد، مقدار و قیمت Limit معتبر وارد کن.";return;
+ }
+ const sideText=side==="BUY"?"خرید":"فروش";
+ if(!confirm("تأیید ثبت سفارش مجازی در Binance Spot Testnet؟\n\n"+sideText+" "+symbol+"\nمقدار: "+quantity+"\nقیمت Limit: "+price+" USDT\n\nاین سفارش فقط در محیط آزمایشی ثبت می‌شود."))return;
+ const button=$("placeBinanceTestnetOrderBtn");
+ button.disabled=true;button.textContent="در حال اعتبارسنجی و ثبت در Testnet…";
+ $("binanceTestnetOrderStatus").textContent="در حال بررسی فیلترهای صرافی، موجودی و سپس اعتبارسنجی سفارش…";
+ try{
+  const order=await exchange.placeLimitOrder({symbol,side,quantity,price});
+  if(!order||order.environment!=="SPOT_TESTNET"||!order.orderId)throw new Error("پاسخ معتبر سفارش آزمایشی دریافت نشد.");
+  const open=renderBinanceTestnetOrder(order);
+  $("binanceTestnetOrderStatus").textContent="سفارش به سرور Spot Testnet ارسال شد؛ وضعیت فعلی: "+String(order.status||"نامشخص")+".";
+  setBinanceTestnetStatus("سفارش فقط در حساب مجازی Spot Testnet ثبت شد.","success");
+  if(open)queryBinanceTestnetOrder(true);
+  refreshBinanceTestnetAccount();
+ }catch(error){
+  $("binanceTestnetOrderStatus").textContent=String(error?.message||"ثبت سفارش در Testnet ناموفق بود.");
+ }finally{button.disabled=false;button.textContent="ثبت سفارش در Spot Testnet";}
+}
+async function queryBinanceTestnetOrder(silent=false){
+ const exchange=window.MarketPilotTestnet;
+ const symbol=$("binanceTestnetSymbol").value.trim().toUpperCase();
+ const orderId=$("binanceTestnetOrderId").value.trim();
+ if(!exchange||!(/^[A-Z0-9]{5,20}$/.test(symbol))||!(/^[0-9]{1,20}$/.test(orderId))||!(Number(orderId)>0)){
+  if(!silent)$("binanceTestnetOrderStatus").textContent="نماد و شناسه سفارش معتبر وارد کن.";
+  return null;
+ }
+ const button=$("queryBinanceTestnetOrderBtn");if(button){button.disabled=true;button.textContent="در حال بررسی…";}
+ try{
+  const order=await exchange.queryOrder({symbol,orderId});
+  if(!order||order.environment!=="SPOT_TESTNET")throw new Error("پاسخ سفارش متعلق به Testnet تأیید نشد.");
+  renderBinanceTestnetOrder(order);
+  $("binanceTestnetOrderStatus").textContent="وضعیت سفارش از Binance Spot Testnet به‌روزرسانی شد.";
+  return order;
+ }catch(error){
+  if(!silent)$("binanceTestnetOrderStatus").textContent=String(error?.message||"پیگیری سفارش ناموفق بود.");
+  return null;
+ }finally{if(button){button.disabled=false;button.textContent="بررسی وضعیت";}}
+}
+async function cancelBinanceTestnetOrder(){
+ const exchange=window.MarketPilotTestnet;
+ const symbol=$("binanceTestnetSymbol").value.trim().toUpperCase();
+ const orderId=$("binanceTestnetOrderId").value.trim();
+ if(!exchange||!(/^[A-Z0-9]{5,20}$/.test(symbol))||!(/^[0-9]{1,20}$/.test(orderId))||!(Number(orderId)>0)){
+  $("binanceTestnetOrderStatus").textContent="نماد و شناسه سفارش معتبر وارد کن.";return;
+ }
+ if(!confirm("این سفارش باز در Binance Spot Testnet لغو شود؟"))return;
+ const button=$("cancelBinanceTestnetOrderBtn");button.disabled=true;button.textContent="در حال لغو…";
+ try{
+  const order=await exchange.cancelOrder({symbol,orderId});
+  if(!order||order.environment!=="SPOT_TESTNET")throw new Error("پاسخ لغو متعلق به Testnet تأیید نشد.");
+  renderBinanceTestnetOrder(order);
+  $("binanceTestnetOrderStatus").textContent="درخواست لغو در Spot Testnet انجام شد؛ وضعیت فعلی: "+String(order.status||"نامشخص")+".";
+  refreshBinanceTestnetAccount();
+ }catch(error){$("binanceTestnetOrderStatus").textContent=String(error?.message||"لغو سفارش ناموفق بود.");}
+ finally{button.disabled=false;button.textContent="لغو سفارش باز";}
+}
 function renderBackupStatus(){
  const host=$("backupStatus");
  if(!host)return;
