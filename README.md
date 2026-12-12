@@ -10,7 +10,7 @@ MarketPilot is a Persian-first learning environment for inspecting public crypto
 - Includes a phone-side paper-pilot manager that ranks eligible public-market signals, opens/closes virtual positions under position-size and cash-reserve limits, applies simulated fees/slippage, and records the reason for every decision.
 - Runs an educational EMA(12/26) historical backtest with next-candle execution and configurable fees/slippage.
 - Stores the practice profile and portfolio locally. Supports password-encrypted file backups and an optional manually-triggered, end-to-end encrypted Supabase backup for signed-in accounts. Neither backup contains exchange API credentials.
-- Provides a Persian provider directory in Settings. It opens official exchange, open-banking and payment-provider onboarding pages in the system browser; opening a provider page is not represented as a successful connection.
+- Provides a Persian provider directory in the dedicated Connections section. It opens official exchange, open-banking and payment-provider onboarding pages in the system browser; opening a provider page is not represented as a successful connection.
 - Packages the chart library locally in the Android app; the Android WebView does not need to fetch the chart script from a CDN at runtime.
 
 Signals and backtests are educational tools, not investment recommendations or predictions. The Android app is paper-only; no real exchange orders or payments are implemented.
@@ -27,7 +27,7 @@ The first-run screen supports email/password registration, email/password sign-i
 
 Google OAuth opens the system browser in Android and returns through the registered custom URL scheme. The returned authorization code is exchanged by Supabase Auth (PKCE). Browser and Windows builds use the web redirect URL.
 
-**Important data boundary:** Supabase currently authenticates users; MarketPilot's practice portfolio and settings remain locally stored on each device, separated by signed-in user. They are not yet cloud-synchronized and this auth setup does not create a cloud database, server-side user profile, or shared multi-device wallet. Local guest mode is also device-only.
+**Important data boundary:** Supabase authenticates users. The practice portfolio and settings remain local-first and separated by signed-in user. After you apply the optional cloud-backup SQL migration, you can manually save or restore an end-to-end encrypted backup; this is not automatic multi-device synchronization or a shared wallet. Guest mode remains device-only.
 
 ## Run on Windows
 
@@ -96,7 +96,7 @@ The Android workflow assigns an increasing **versionCode** from its GitHub Actio
 
 ## Data and privacy
 
-The virtual portfolio is local to this app installation. It is not a custodial wallet, exchange account, or cloud-synced profile. Clearing app storage or uninstalling the app may remove local practice data. Export a JSON backup before doing so.
+The virtual portfolio is local-first and is not a custodial wallet, exchange account, or automatically cloud-synced profile. You can manually create an encrypted cloud backup after the Supabase table migration is installed. Clearing app storage or uninstalling the app may remove the local copy; keep an independent encrypted backup.
 
 ## Local paper-pilot manager
 
