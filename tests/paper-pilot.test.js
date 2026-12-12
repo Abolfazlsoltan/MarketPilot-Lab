@@ -148,3 +148,64 @@ test("does not use stale prices for protective exits", () => {
   assert.equal(result.actions.length, 0);
   assert.equal(result.status, "insufficient_data");
 });
+
+
+test("automatic BUY uses the best ask and SELL uses the best bid before slippage", () => {
+  const now = Date.now();
+  const buyRow = { ...row("ETH/USDT", "BUY", 3), bid: 100, ask: 101, tickerSource: "binance-websocket", tickerUpdatedAt: now };
+  const buy = pilot.evaluateCycle({
+    rows: [buyRow], positions: {}, cash: 1000, equity: 1000,
+    settings: { maxPositionPct: 0.2, reservePct: 0.1, slippageRate: 0.0005 }
+  });
+  assert.equal(buy.actions.length, 1);
+  assert.ok(buy.actions[0].price > 101);
+
+  const sellRow = { ...row("BTC/USDT", "SELL", -2), bid: 99, ask: 100, tickerSource: "binance-websocket", tickerUpdatedAt: now };
+  const sell = pilot.evaluateCycle({
+    rows: [sellRow], positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 600, settings: { slippageRate: 0.0005 }
+  });
+  assert.equal(sell.actions.length, 1);
+  assert.ok(sell.actions[0].price < 99);
+});
+
+test("protective exits accept a fresh WebSocket quote while indicator data remains stale", () => {
+  const now = Date.now();
+  const staleAnalysis = {
+    ...row("BTC/USDT", "HOLD"),
+    price: 99,
+    bid: 96,
+    ask: 96.1,
+    stale: true,
+    tickerSource: "binance-websocket",
+    tickerUpdatedAt: now
+  };
+  const result = pilot.evaluateCycle({
+    rows: [staleAnalysis],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 596,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06, slippageRate: 0.0005 }
+  });
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].exitReason, "stop_loss");
+  assert.ok(result.actions[0].price < 96);
+});
+
+test("protective exits reject expired WebSocket quotes even if the cached row is not marked stale", () => {
+  const now = Date.now();
+  const oldQuote = {
+    ...row("BTC/USDT", "HOLD"),
+    bid: 90,
+    ask: 91,
+    tickerSource: "binance-websocket",
+    tickerUpdatedAt: now - 16000
+  };
+  const result = pilot.evaluateCycle({
+    rows: [oldQuote],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 590,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06 }
+  });
+  assert.equal(result.actions.length, 0);
+  assert.equal(result.status, "insufficient_data");
+});
