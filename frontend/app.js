@@ -831,14 +831,15 @@ async function cancelBinanceTestnetOrder(){
  }
  if(!confirm("این سفارش باز در Binance Spot Testnet لغو شود؟"))return;
  const button=$("cancelBinanceTestnetOrderBtn");button.disabled=true;button.textContent="در حال لغو…";
+ let remainsOpen=true;
  try{
   const order=await exchange.cancelOrder({symbol,orderId});
   if(!order||order.environment!=="SPOT_TESTNET")throw new Error("پاسخ لغو متعلق به Testnet تأیید نشد.");
-  renderBinanceTestnetOrder(order);
+  remainsOpen=renderBinanceTestnetOrder(order);
   $("binanceTestnetOrderStatus").textContent="درخواست لغو در Spot Testnet انجام شد؛ وضعیت فعلی: "+String(order.status||"نامشخص")+".";
   refreshBinanceTestnetAccount();
  }catch(error){$("binanceTestnetOrderStatus").textContent=String(error?.message||"لغو سفارش ناموفق بود.");}
- finally{button.disabled=false;button.textContent="لغو سفارش باز";}
+ finally{button.disabled=!remainsOpen;button.textContent="لغو سفارش باز";}
 }
 function renderBackupStatus(){
  const host=$("backupStatus");
