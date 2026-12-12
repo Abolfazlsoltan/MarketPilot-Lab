@@ -427,7 +427,7 @@
     <form method="dialog">
       <div class="modal-head"><div><p class="eyebrow">معامله شبیه‌سازی‌شده</p><h3 id="dialogTitle">معامله آزمایشی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
       <p class="helper">ثبت فقط در حساب مجازی انجام می‌شود و هیچ سفارشی به صرافی ارسال نمی‌شود.</p>
-      <label>قیمت شبیه‌سازی (USDT)<input id="tradePrice" type="number" step="any" min="0" required></label>
+      <label>مظنهٔ لحظه‌ای سمت سفارش (USDT)<input id="tradePrice" type="number" step="any" min="0" required readonly><small class="field-help">خرید با بهترین قیمت فروشنده (Ask) و فروش با بهترین قیمت خریدار (Bid) شبیه‌سازی می‌شود؛ ۰٫۰۵٪ لغزش نیز لحاظ می‌شود.</small></label>
       <label>مقدار دارایی<input id="tradeAmount" type="number" step="any" min="0" required></label>
       <p id="tradeEstimate" class="helper">ارزش سفارش: —</p>
       <div class="modal-actions"><button type="button" id="confirmTrade" class="btn primary">ثبت در حساب مجازی</button><button value="cancel" class="btn secondary">انصراف</button></div>
@@ -516,6 +516,7 @@
   <script src="/static/market-security.js"></script>
   <script src="/static/market-mode.js"></script>
   <script src="/static/paper-pilot.js"></script>
+  <script src="/static/market-stream.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/integrations.js"></script>
 </body>

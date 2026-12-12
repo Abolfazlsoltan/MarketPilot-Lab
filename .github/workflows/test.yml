@@ -25,10 +25,11 @@ jobs:
       - name: Python compile check
         run: python -m compileall -q app tests
       - name: Frontend mode policy tests
-        run: node --test tests/market-mode.test.js tests/paper-pilot.test.js tests/integrations.test.js tests/auth-ui.test.js tests/cloud-backup.test.js
+        run: node --test tests/market-mode.test.js tests/paper-pilot.test.js tests/market-stream.test.js tests/integrations.test.js tests/auth-ui.test.js tests/cloud-backup.test.js
       - name: Frontend syntax check
         run: |
           node --check frontend/market-mode.js
+          node --check frontend/market-stream.js
           node --check frontend/paper-pilot.js
           node --check frontend/market-assistant.js
           node --check frontend/app.js
