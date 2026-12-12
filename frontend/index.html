@@ -302,7 +302,54 @@
           <p class="helper">فقط دارایی‌های موجود در کیف پول Spot نمایش داده می‌شوند؛ مقدار آزاد و قفل‌شده جداست. ارزش دلاری کل محاسبه یا حدس زده نمی‌شود و این بخش با پرتفوی مجازی تفاوت دارد.</p>
         </section>
 
-        <p class="muted small connection-note">در اندروید، اتصال اختیاری فقط‌خواندنی با Android Keystore محافظت می‌شود و کلیدها به سرور MarketPilot ارسال نمی‌شوند. این امکان در نسخه وب فعال نیست. کلید API را در گفت‌وگو، GitHub یا LocalStorage وارد نکن.</p>
+        <section class="android-only exchange-account-panel testnet-panel" data-android-only hidden aria-labelledby="binanceTestnetTitle">
+          <div class="exchange-panel-heading">
+            <div><b id="binanceTestnetTitle">Binance Spot Testnet</b><small>محیط آزمایشی مستقل · سفارش‌های مجازی صرافی</small></div>
+            <span class="testnet-chip">TESTNET ONLY</span>
+          </div>
+          <p class="testnet-warning">این بخش فقط به <strong>testnet.binance.vision</strong> متصل می‌شود. کلیدها، موجودی و سفارش‌ها از حساب اصلی جدا هستند و هیچ سفارش واقعی ارسال نمی‌شود.</p>
+          <p id="binanceTestnetStatus" class="exchange-status" role="status" aria-live="polite">برای شروع، کلید API را از پرتال رسمی Spot Testnet بساز و متصل کن.</p>
+          <div id="binanceTestnetBalances" class="exchange-balance-list" hidden></div>
+          <div class="exchange-account-actions">
+            <button id="connectBinanceTestnetBtn" class="btn secondary full-width" type="button">اتصال حساب آزمایشی</button>
+            <button id="refreshBinanceTestnetBtn" class="btn secondary" type="button" hidden>به‌روزرسانی موجودی آزمایشی</button>
+            <button id="disconnectBinanceTestnetBtn" class="btn danger-quiet" type="button" hidden>حذف کلید آزمایشی</button>
+          </div>
+          <div class="testnet-order-box">
+            <div class="panel-topline"><div><p class="eyebrow">سفارش‌گذاری</p><h3>ثبت سفارش Limit آزمایشی</h3></div></div>
+            <div class="testnet-order-grid">
+              <label>نماد بازار
+                <input id="binanceTestnetSymbol" type="text" value="BTCUSDT" maxlength="20" autocapitalize="characters" spellcheck="false">
+              </label>
+              <label>نوع عملیات
+                <select id="binanceTestnetSide"><option value="BUY">خرید (BUY)</option><option value="SELL">فروش (SELL)</option></select>
+              </label>
+              <label>مقدار دارایی
+                <input id="binanceTestnetQuantity" type="number" min="0" step="any" inputmode="decimal" placeholder="مثلاً 0.001">
+              </label>
+              <label>قیمت هر واحد (USDT)
+                <input id="binanceTestnetPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="مثلاً 50000">
+              </label>
+            </div>
+            <p class="helper">فقط سفارش Limit با اعتبار GTC در این مرحله فعال است. برنامه فیلترهای قیمت، گام حجم، حداقل ارزش سفارش و موجودی Testnet را پیش از ارسال بررسی می‌کند.</p>
+            <button id="placeBinanceTestnetOrderBtn" class="btn primary full-width" type="button" disabled>ثبت سفارش در Spot Testnet</button>
+            <p id="binanceTestnetOrderStatus" class="exchange-status" role="status" aria-live="polite">پس از اتصال حساب آزمایشی، می‌توانی سفارش تستی ثبت کنی.</p>
+          </div>
+          <div class="testnet-order-box">
+            <div class="panel-topline"><div><p class="eyebrow">پیگیری سفارش</p><h3>وضعیت سفارش آزمایشی</h3></div></div>
+            <label>شناسه سفارش
+              <input id="binanceTestnetOrderId" type="text" inputmode="numeric" maxlength="20" placeholder="شناسه دریافتی از Testnet">
+            </label>
+            <div class="exchange-account-actions">
+              <button id="queryBinanceTestnetOrderBtn" class="btn secondary" type="button" disabled>بررسی وضعیت</button>
+              <button id="cancelBinanceTestnetOrderBtn" class="btn danger-quiet" type="button" disabled>لغو سفارش باز</button>
+            </div>
+            <p id="binanceTestnetLastOrder" class="helper">شناسه و وضعیت هر سفارش در پاسخ مستقیم صرافی دریافت می‌شود.</p>
+          </div>
+          <p class="helper">برای ساخت کلید و دریافت دارایی مجازی فقط به <a href="https://testnet.binance.vision/" target="_blank" rel="noopener noreferrer">پرتال رسمی Spot Testnet</a> برو. این کلید با کلید فقط‌خواندنی حساب اصلی متفاوت است و در Android Keystore جداگانه رمزگذاری می‌شود.</p>
+        </section>
+
+        <p class="muted small connection-note">در اندروید، کلیدهای حساب اصلی و Testnet جداگانه با Android Keystore روی دستگاه رمزگذاری می‌شوند و به سرور MarketPilot یا LocalStorage فرستاده نمی‌شوند. اتصال و سفارش واقعی حساب اصلی در این نسخه غیرفعال است.</p>
         <button id="connectionGuideBtn" class="btn secondary full-width" type="button">راهنمای اتصال امن و محدودیت‌ها</button>
       </article>
     </section>
@@ -476,6 +523,25 @@
       <p id="binanceConnectDialogStatus" class="backup-status" role="status" aria-live="polite"></p>
       <div class="modal-actions">
         <button id="saveBinanceCredentialsBtn" type="button" class="btn primary">ذخیره امن و بررسی اتصال</button>
+        <button value="cancel" class="btn secondary">انصراف</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="binanceTestnetConnectDialog" class="modal binance-connect-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><p class="eyebrow">BINANCE · SPOT TESTNET ONLY</p><h3>اتصال حساب آزمایشی</h3></div><button class="close" value="cancel" aria-label="بستن">×</button></div>
+      <p class="testnet-warning">این کلید باید در پرتال <strong>testnet.binance.vision</strong> ساخته شده باشد؛ کلید API حساب اصلی اینجا کار نمی‌کند. این اتصال فقط برای دارایی و سفارش مجازی است.</p>
+      <label>Testnet API Key
+        <input id="binanceTestnetApiKey" type="text" maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="کلید API آزمایشی" required>
+      </label>
+      <label>Testnet API Secret
+        <input id="binanceTestnetApiSecret" type="password" maxlength="256" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Secret آزمایشی" required>
+      </label>
+      <p class="helper">در تنظیمات کلید Testnet، مجوز Trade را فقط برای همین حساب آزمایشی فعال کن. کلیدها در حافظه موقت دریافت و سپس با کلید جداگانه Android Keystore رمزگذاری می‌شوند.</p>
+      <p id="binanceTestnetConnectDialogStatus" class="backup-status" role="status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="saveBinanceTestnetCredentialsBtn" type="button" class="btn primary">بررسی و ذخیره امن Testnet</button>
         <button value="cancel" class="btn secondary">انصراف</button>
       </div>
     </form>
