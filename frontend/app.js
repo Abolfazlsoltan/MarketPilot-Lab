@@ -11,8 +11,16 @@ const state={rows:[],trade:null,cashAction:null,chart:null,chartObserver:null,sc
 const money=n=>Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fa=n=>Number(n||0).toLocaleString("fa-IR",{maximumFractionDigits:2});
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function fresh(){return {version:2,profile:{name:"معامله‌گر",email:""},cash:INITIAL,startingCash:INITIAL,externalFlows:0,positions:{},history:[],closedTrades:[],pilotSettings:{maxPositionPct:0.20,reservePct:0.15},pilotLog:[],pilotPeakEquity:INITIAL,fxRateToman:0};}
-function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v?.version===2&&Number.isFinite(v.cash)&&v.cash>=0&&v.positions&&typeof v.positions==="object"&&Array.isArray(v.history)){if(!Number.isFinite(v.externalFlows))v.externalFlows=0;if(!Number.isFinite(v.startingCash)||v.startingCash<=0)v.startingCash=INITIAL;if(!v.profile||typeof v.profile.name!=="string")v.profile={name:"معامله‌گر",email:""};if(!Array.isArray(v.closedTrades))v.closedTrades=[];if(!v.pilotSettings||typeof v.pilotSettings!=="object")v.pilotSettings={maxPositionPct:0.20,reservePct:0.15};if(![0.10,0.15,0.20].includes(Number(v.pilotSettings.maxPositionPct)))v.pilotSettings.maxPositionPct=0.20;if(![0.10,0.15,0.20].includes(Number(v.pilotSettings.reservePct)))v.pilotSettings.reservePct=0.15;if(!Array.isArray(v.pilotLog))v.pilotLog=[];if(!Number.isFinite(Number(v.fxRateToman))||Number(v.fxRateToman)<0)v.fxRateToman=0;if(!Number.isFinite(v.pilotPeakEquity)||v.pilotPeakEquity<=0)v.pilotPeakEquity=v.startingCash;for(const s of Object.keys(v.positions)){const p=v.positions[s];if(!p||!Number.isFinite(p.amount)||p.amount<=0||!Number.isFinite(p.avgPrice)||p.avgPrice<=0)delete v.positions[s];}return v;}}catch(e){console.warn("Local profile read failed",e);}return fresh();}
+const DEFAULT_PILOT_SETTINGS=Object.freeze({maxPositionPct:0.20,reservePct:0.15,stopLossPct:0.03,takeProfitPct:0.06});
+function normalizePilotSettings(value){
+ const v=value&&typeof value==="object"?value:{};
+ const allowed={maxPositionPct:[0.10,0.15,0.20],reservePct:[0.10,0.15,0.20],stopLossPct:[0,0.02,0.03,0.05,0.08],takeProfitPct:[0,0.04,0.06,0.08,0.12]};
+ const result={};
+ for(const [key,choices] of Object.entries(allowed)){const n=Number(v[key]);result[key]=choices.includes(n)?n:DEFAULT_PILOT_SETTINGS[key];}
+ return result;
+}
+function fresh(){return {version:2,profile:{name:"معامله‌گر",email:""},cash:INITIAL,startingCash:INITIAL,externalFlows:0,positions:{},history:[],closedTrades:[],pilotSettings:{...DEFAULT_PILOT_SETTINGS},pilotLog:[],pilotPeakEquity:INITIAL,fxRateToman:0};}
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v?.version===2&&Number.isFinite(v.cash)&&v.cash>=0&&v.positions&&typeof v.positions==="object"&&Array.isArray(v.history)){if(!Number.isFinite(v.externalFlows))v.externalFlows=0;if(!Number.isFinite(v.startingCash)||v.startingCash<=0)v.startingCash=INITIAL;if(!v.profile||typeof v.profile.name!=="string")v.profile={name:"معامله‌گر",email:""};if(!Array.isArray(v.closedTrades))v.closedTrades=[];v.pilotSettings=normalizePilotSettings(v.pilotSettings);if(!Array.isArray(v.pilotLog))v.pilotLog=[];if(!Number.isFinite(Number(v.fxRateToman))||Number(v.fxRateToman)<0)v.fxRateToman=0;if(!Number.isFinite(v.pilotPeakEquity)||v.pilotPeakEquity<=0)v.pilotPeakEquity=v.startingCash;for(const s of Object.keys(v.positions)){const p=v.positions[s];if(!p||!Number.isFinite(p.amount)||p.amount<=0||!Number.isFinite(p.avgPrice)||p.avgPrice<=0)delete v.positions[s];}return v;}}catch(e){console.warn("Local profile read failed",e);}return fresh();}
 let book=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(book));}catch(e){notify("فضای ذخیره‌سازی مرورگر کافی نیست.");}}
 function notify(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>$("toast").classList.remove("show"),2600);}
@@ -77,7 +85,7 @@ const confidenceText=v=>v==="high"?"بالا":v==="medium"?"متوسط":"پای�
 function metrics(){const px=prices();let value=0;for(const [s,p] of Object.entries(book.positions))value+=p.amount*(px[s]||p.lastPrice||p.avgPrice)*(1-PAPER_FEE_RATE);const equity=book.cash+value;return {px,value,equity,pnl:equity-book.startingCash-book.externalFlows};}
 function renderProfile(){const n=book.profile.name||"معامله‌گر";$("welcomeName").textContent=n;$("accountName").textContent=n;$("accountEmail").textContent=book.profile.email||"پروفایل محلی";if($("sidebarAccountName"))$("sidebarAccountName").textContent=n;if($("sidebarAccountEmail"))$("sidebarAccountEmail").textContent=book.profile.email||"حساب این دستگاه";}
 function renderPortfolio(){const m=metrics(),keys=Object.keys(book.positions),wins=book.closedTrades.filter(t=>t.pnl>0).length;$("equity").textContent="$"+money(m.equity);$("cash").textContent="$"+money(book.cash);$("totalPnl").textContent=(m.pnl>=0?"+$":"-$")+money(Math.abs(m.pnl));$("totalPnl").className=m.pnl>=0?"positive":"negative";$("pnlPercent").textContent=fa(book.startingCash?m.pnl/book.startingCash*100:0)+"٪ بازده";$("openPositions").textContent=fa(keys.length);$("practiceBalance").textContent="$"+money(book.cash);$("tradeCount").textContent=fa(book.history.filter(t=>t.side==="BUY"||t.side==="SELL").length);$("winCount").textContent=fa(wins);$("winRate").textContent=book.closedTrades.length?fa(wins/book.closedTrades.length*100)+"٪":"—";$("positionCount").textContent=fa(keys.length)+" موقعیت";
-$("positions").innerHTML=keys.length?keys.map(s=>{const p=book.positions[s],price=m.px[s]||p.lastPrice||p.avgPrice,pnl=(price-p.avgPrice)*p.amount;return '<div class="position"><div><b>'+esc(s)+'</b><small>میانگین خرید: '+money(p.avgPrice)+'</small></div><div style="text-align:left"><b>'+money(p.amount)+' واحد</b><small class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+money(pnl)+' USDT</small></div></div>';}).join(""):'<div class="empty empty-illustrated"><svg class="empty-illustration"><use href="/static/ui-illustrations.svg#portfolio-empty"/></svg><b>هنوز موقعیتی نداری</b><small>پس از انجام یک معامله آزمایشی، دارایی‌ها اینجا نمایش داده می‌شوند.</small></div>';
+$("positions").innerHTML=keys.length?keys.map(s=>{const p=book.positions[s],price=m.px[s]||p.lastPrice||p.avgPrice,pnl=(price-p.avgPrice)*p.amount,risk=normalizePilotSettings(book.pilotSettings),stop=risk.stopLossPct>0?"حد ضرر "+money(p.avgPrice*(1-risk.stopLossPct)):"حد ضرر خاموش",target=risk.takeProfitPct>0?"هدف سود "+money(p.avgPrice*(1+risk.takeProfitPct)):"هدف سود خاموش";return '<div class="position"><div><b>'+esc(s)+'</b><small>میانگین خرید: '+money(p.avgPrice)+'</small><small>قواعد خروج خودکار: '+stop+' · '+target+'</small></div><div style="text-align:left"><b>'+money(p.amount)+' واحد</b><small class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+money(pnl)+' USDT</small></div></div>';}).join(""):'<div class="empty empty-illustrated"><svg class="empty-illustration"><use href="/static/ui-illustrations.svg#portfolio-empty"/></svg><b>هنوز موقعیتی نداری</b><small>پس از انجام یک معامله آزمایشی، دارایی‌ها اینجا نمایش داده می‌شوند.</small></div>';
 $("history").innerHTML=book.history.length?[...book.history].reverse().slice(0,10).map(t=>{const label=t.side=="BUY"?"خرید":t.side=="SELL"?"فروش":t.side=="DEMO_DEPOSIT"?"واریز مجازی":"برداشت مجازی";return '<div class="history-item"><div><b>'+label+' '+esc(t.symbol)+'</b><small>'+new Date(t.time).toLocaleString("fa-IR")+'</small></div><div style="text-align:left"><b>'+money(t.amount*t.price)+' USDT</b><small>'+((t.side==="BUY"||t.side==="SELL")?money(t.amount)+" × "+money(t.price)+(t.fee?" · کارمزد "+money(t.fee):""):"ثبت محلی")+'</small></div></div>';}).join(""):'<div class="empty empty-illustrated"><svg class="empty-illustration"><use href="/static/ui-illustrations.svg#portfolio-empty"/></svg><b>تاریخچه خالی است</b><small>معاملات و گردش حساب در این قسمت ثبت می‌شوند.</small></div>';renderPilot();
 }
 
@@ -112,8 +120,11 @@ function renderPilot(){
  $("pilotTomanEquity").textContent=fx>0?toman(m.equity):"";
  $("pilotTomanCash").textContent=fx>0?toman(book.cash):"";
  $("pilotTomanPnl").textContent=fx>0?toman(pnl):"";
- if(document.activeElement!==$("pilotMaxPosition"))$("pilotMaxPosition").value=String(book.pilotSettings.maxPositionPct||0.20);
- if(document.activeElement!==$("pilotReserve"))$("pilotReserve").value=String(book.pilotSettings.reservePct||0.15);
+ const risk=normalizePilotSettings(book.pilotSettings);
+ if(document.activeElement!==$("pilotMaxPosition"))$("pilotMaxPosition").value=String(risk.maxPositionPct);
+ if(document.activeElement!==$("pilotReserve"))$("pilotReserve").value=String(risk.reservePct);
+ if(document.activeElement!==$("pilotStopLoss"))$("pilotStopLoss").value=String(risk.stopLossPct);
+ if(document.activeElement!==$("pilotTakeProfit"))$("pilotTakeProfit").value=String(risk.takeProfitPct);
  const logs=Array.isArray(book.pilotLog)?[...book.pilotLog].reverse():[];
  const latest=logs[0];
  if(latest){
@@ -144,10 +155,10 @@ function executePilotAction(action){
   if(!p||amount>p.amount+1e-8)return false;
   const soldAmount=Math.min(amount,p.amount),net=gross-fee;
   const realized=net-p.avgPrice*soldAmount;
-  book.closedTrades.push({symbol,pnl:realized,amount:soldAmount,price,fee,time});
+  book.closedTrades.push({symbol,pnl:realized,amount:soldAmount,price,fee,time,exitReason:action.exitReason||"signal"});
   book.cash+=net;p.amount-=soldAmount;p.lastPrice=price;if(p.amount<1e-10)delete book.positions[symbol];
  }
- book.history.push({side,symbol,price,amount,fee,time,source:"pilot",reason:action.reason||""});
+ book.history.push({side,symbol,price,amount,fee,time,source:"pilot",exitReason:action.exitReason||"",reason:action.reason||""});
  book.history=book.history.slice(-200);book.closedTrades=book.closedTrades.slice(-500);
  logPilot({type:"trade",side,symbol,amount,price,fee,score:action.score,title:side==="BUY"?"خرید آزمایشی خودکار":"فروش آزمایشی خودکار",text:action.reason||"ثبت طبق قواعد موتور محلی."});
  return true;
@@ -181,13 +192,21 @@ function runPilotCycle(silent=true){
   if(!silent)notify("اجرای موتور آزمایشی ناموفق بود.");return false;
  }finally{state.pilotCycleBusy=false;renderPilot();}
 }
+function savePilotSettings(){
+ const maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value),stopLossPct=Number($("pilotStopLoss").value),takeProfitPct=Number($("pilotTakeProfit").value);
+ const allowed=normalizePilotSettings({maxPositionPct,reservePct,stopLossPct,takeProfitPct});
+ if(allowed.maxPositionPct!==maxPositionPct||allowed.reservePct!==reservePct||allowed.stopLossPct!==stopLossPct||allowed.takeProfitPct!==takeProfitPct){notify("یکی از تنظیمات مدیریت ریسک معتبر نیست.");return;}
+ book.pilotSettings=allowed;
+ logPilot({type:"decision",title:"قواعد مدیریت ریسک ذخیره شد",text:"حد ضرر: "+(stopLossPct?fa(stopLossPct*100)+"٪":"خاموش")+" · هدف سود: "+(takeProfitPct?fa(takeProfitPct*100)+"٪":"خاموش")+" · این قواعد فقط هنگام روشن‌بودن مدیریت خودکار و پس از دریافت قیمت تازه بررسی می‌شوند."});
+ renderPortfolio();renderPilot();notify("قواعد مدیریت ریسک بدون تغییر موجودی ذخیره شد.");
+}
 function applyPilotCapital(){
- const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value),fx=Number($("pilotFxRate").value)||0;
+ const amount=Number($("pilotCapital").value),maxPositionPct=Number($("pilotMaxPosition").value),reservePct=Number($("pilotReserve").value),stopLossPct=Number($("pilotStopLoss").value),takeProfitPct=Number($("pilotTakeProfit").value),fx=Number($("pilotFxRate").value)||0;
  if(!Number.isFinite(amount)||amount<50||amount>10000000){notify("سرمایهٔ آغازین باید بین ۵۰ تا ۱۰٬۰۰۰٬۰۰۰ تتر مجازی باشد.");return;}
- if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}
+ if(![0.10,0.15,0.20].includes(maxPositionPct)||![0.10,0.15,0.20].includes(reservePct)||![0,0.02,0.03,0.05,0.08].includes(stopLossPct)||![0,0.04,0.06,0.08,0.12].includes(takeProfitPct)){notify("تنظیمات مدیریت سرمایه معتبر نیست.");return;}
  if(!Number.isFinite(fx)||fx<0||fx>1000000000){notify("نرخ تبدیل معتبر نیست.");return;}
  if(!confirm("با اعمال سرمایهٔ جدید، تمام موقعیت‌ها، معاملات و گزارش‌های فعلی حساب آزمایشی پاک می‌شوند. ادامه می‌دهی؟"))return;
- const profile=book.profile;state.paperPilotRunning=false;state.pilotRunOncePending=false;book=fresh();book.profile=profile;book.cash=amount;book.startingCash=amount;book.pilotPeakEquity=amount;book.pilotSettings={maxPositionPct,reservePct};book.fxRateToman=fx;save();renderProfile();renderPortfolio();renderPilot();notify("حساب آزمایشی تازه با سرمایهٔ مجازی تنظیم شد.");
+ const profile=book.profile;state.paperPilotRunning=false;state.pilotRunOncePending=false;book=fresh();book.profile=profile;book.cash=amount;book.startingCash=amount;book.pilotPeakEquity=amount;book.pilotSettings={maxPositionPct,reservePct,stopLossPct,takeProfitPct};book.fxRateToman=fx;save();renderProfile();renderPortfolio();renderPilot();notify("حساب آزمایشی تازه با سرمایهٔ مجازی تنظیم شد.");
 }
 function startPaperPilot(){
  if(!isPaperMode())applyMode("paper");state.paperPilotRunning=true;renderPilot();
@@ -536,7 +555,7 @@ async function importBackup(file){
    data=envelope;
   }else throw new Error("ساختار فایل پشتیبان معتبر نیست.");
   const restored=validateBackup(data);
-  if(!restored.pilotSettings||typeof restored.pilotSettings!=="object")restored.pilotSettings={maxPositionPct:0.20,reservePct:0.15};
+  restored.pilotSettings=normalizePilotSettings(restored.pilotSettings);
   if(!Array.isArray(restored.pilotLog))restored.pilotLog=[];
   if(!Number.isFinite(restored.pilotPeakEquity)||restored.pilotPeakEquity<=0)restored.pilotPeakEquity=restored.startingCash||INITIAL;
   if(!confirm("با بازیابی این فایل، اطلاعات تمرینی فعلی جایگزین می‌شوند. ادامه می‌دهید؟"))return;
@@ -624,7 +643,7 @@ async function restoreCloudBackup(){
   const envelope=await MarketSecurity.decrypt(data.payload,password);
   const restored=validateBackup(envelope);
   if(!confirm("با بازیابی نسخه ابری، دفتر تمرینی فعلی این دستگاه جایگزین می‌شود. قبل از ادامه از اطلاعات فعلی پشتیبان بگیر. ادامه می‌دهی؟"))return;
-  if(!restored.pilotSettings||typeof restored.pilotSettings!=="object")restored.pilotSettings={maxPositionPct:0.20,reservePct:0.15};
+  restored.pilotSettings=normalizePilotSettings(restored.pilotSettings);
   if(!Array.isArray(restored.pilotLog))restored.pilotLog=[];
   if(!Number.isFinite(restored.pilotPeakEquity)||restored.pilotPeakEquity<=0)restored.pilotPeakEquity=restored.startingCash||INITIAL;
   book=restored;save();renderProfile();renderPortfolio();renderPilot();
@@ -655,7 +674,7 @@ $("binanceConnectDialog").addEventListener("close",()=>{
 });
 
 
-$("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
+$("pilotSaveSettings").addEventListener("click",savePilotSettings);$("pilotApplyCapital").addEventListener("click",applyPilotCapital);$("pilotStart").addEventListener("click",startPaperPilot);
 $("heroStart").addEventListener("click",()=>{navigateTab("assistant");startPaperPilot();});
 $("pilotFxRate").addEventListener("input",()=>{const rate=Number($("pilotFxRate").value)||0,amount=Number($("pilotCapital").value)||0;$("pilotTomanPreview").textContent=rate>0?"معادل سرمایهٔ شروع: "+Math.round(amount*rate).toLocaleString("fa-IR")+" تومان":"برای دیدن معادل تومان، نرخ تبدیل را وارد کن.";});$("pilotRunOnce").addEventListener("click",runPilotOnce);$("pilotStop").addEventListener("click",stopPaperPilot);$("exportBackupBtn").addEventListener("click",exportBackup);$("importBackupBtn").addEventListener("click",()=>$("backupFile").click());$("backupFile").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importBackup(file);});$("cloudBackupSaveBtn")?.addEventListener("click",saveCloudBackup);$("cloudBackupRestoreBtn")?.addEventListener("click",restoreCloudBackup);$("backtestBtn").addEventListener("click",runBacktest);$("confirmTrade").addEventListener("click",executeTrade);$("tradePrice").addEventListener("input",estimate);$("tradeAmount").addEventListener("input",estimate);$("scanBtn").addEventListener("click",scan);$("timeframe").addEventListener("change",scan);$("symbolFilter").addEventListener("input",renderMarket);$("accountBtn").addEventListener("click",editProfile);$("editProfileBtn").addEventListener("click",editProfile);
 const PAGE_GUIDES={
