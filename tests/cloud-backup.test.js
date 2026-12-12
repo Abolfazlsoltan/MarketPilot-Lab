@@ -9,6 +9,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 test("cloud backup is explicit, encrypted before upload and not automatic", () => {
   const app = read("frontend/app.js");
   const html = read("frontend/index.html");
+  const icons = read("frontend/ui-icons.svg");
   assert.match(html, /id="cloudBackupSaveBtn"/);
   assert.match(html, /id="cloudBackupRestoreBtn"/);
   assert.match(app, /MarketSecurity\.encrypt\(/);
@@ -17,6 +18,7 @@ test("cloud backup is explicit, encrypted before upload and not automatic", () =
   assert.match(app, /from\(CLOUD_BACKUP_TABLE\)\.select/);
   assert.match(app, /marketpilot-auth-ready/);
   assert.match(html, /همگام‌سازی خودکار نیست/);
+  assert.match(icons, /id="cloud-upload"/);
 });
 
 test("cloud backup uses the authenticated user's own row and SQL enforces RLS", () => {
