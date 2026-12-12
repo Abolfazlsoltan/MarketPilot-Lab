@@ -35,9 +35,10 @@
     return !row.error && !row.stale;
   }
 
-  function executionReferencePrice(row, side) {
+  function executionReferencePrice(row, side, nowMs = Date.now()) {
     const quote = Number(side === "BUY" ? row && row.ask : row && row.bid);
-    return finitePositive(quote) ? quote : Number(row && row.price);
+    return row && row.tickerSource === "binance-websocket" && freshExecutionPrice(row, nowMs) &&
+      finitePositive(quote) ? quote : Number(row && row.price);
   }
 
   function evaluateCycle(input) {
@@ -121,7 +122,7 @@
     );
     let slots = Math.max(0, Number(config.maxPositions) - remaining.length);
     const held = new Set(remaining);
-    const candidates = [...freshRows.values()]
+    const candidates = (input && input.allowEntries === false ? [] : [...freshRows.values()])
       .filter((row) =>
         row.signal === "BUY" &&
         Number(row.score) >= config.minimumBuyScore &&
