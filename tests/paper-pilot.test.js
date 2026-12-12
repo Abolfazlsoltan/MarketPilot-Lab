@@ -84,3 +84,67 @@ test("does not open more than the configured number of positions", () => {
   });
   assert.equal(result.actions.length, 0);
 });
+
+
+test("stop loss closes an existing position from a fresh price even when an indicator timeframe is partial", () => {
+  const partialQuote = { ...row("BTC/USDT", "HOLD"), price: 96, partial: true };
+  partialQuote.timeframes["1d"].enough = false;
+  const result = pilot.evaluateCycle({
+    rows: [partialQuote],
+    positions: { "BTC/USDT": { amount: 2, avgPrice: 100 } },
+    cash: 500, equity: 692,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06 }
+  });
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].side, "SELL");
+  assert.equal(result.actions[0].exitReason, "stop_loss");
+  assert.ok(result.actions[0].price < 96);
+  assert.ok(result.actions[0].fee > 0);
+});
+
+test("take profit closes an existing position after simulated exit costs", () => {
+  const result = pilot.evaluateCycle({
+    rows: [{ ...row("ETH/USDT", "HOLD"), price: 107 }],
+    positions: { "ETH/USDT": { amount: 3, avgPrice: 100 } },
+    cash: 100, equity: 421,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06 }
+  });
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].exitReason, "take_profit");
+  assert.equal(result.actions[0].side, "SELL");
+  assert.ok(result.actions[0].price < 107);
+});
+
+test("does not place a replacement buy after a protective exit of the same symbol", () => {
+  const result = pilot.evaluateCycle({
+    rows: [{ ...row("BTC/USDT", "BUY", 3), price: 96 }],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 596,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06 }
+  });
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].side, "SELL");
+  assert.equal(result.actions[0].exitReason, "stop_loss");
+});
+
+test("disabled protective levels do not exit a position by price alone", () => {
+  const result = pilot.evaluateCycle({
+    rows: [{ ...row("BTC/USDT", "HOLD"), price: 70 }],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 570,
+    settings: { stopLossPct: 0, takeProfitPct: 0 }
+  });
+  assert.equal(result.actions.length, 0);
+  assert.equal(result.status, "no_action");
+});
+
+test("does not use stale prices for protective exits", () => {
+  const result = pilot.evaluateCycle({
+    rows: [{ ...row("BTC/USDT", "HOLD"), price: 70, stale: true }],
+    positions: { "BTC/USDT": { amount: 1, avgPrice: 100 } },
+    cash: 500, equity: 570,
+    settings: { stopLossPct: 0.03, takeProfitPct: 0.06 }
+  });
+  assert.equal(result.actions.length, 0);
+  assert.equal(result.status, "insufficient_data");
+});

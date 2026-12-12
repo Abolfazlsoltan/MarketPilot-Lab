@@ -177,8 +177,18 @@
             <select id="pilotReserve"><option value="0.10">۱۰٪</option><option value="0.15" selected>۱۵٪</option><option value="0.20">۲۰٪</option></select>
             <small class="field-help">این قسمت برای خریدهای بعدی خرج نمی‌شود.</small>
           </label>
+          <label class="select-label" for="pilotStopLoss">حد ضرر هر موقعیت
+            <select id="pilotStopLoss"><option value="0">خاموش</option><option value="0.02">۲٪</option><option value="0.03" selected>۳٪</option><option value="0.05">۵٪</option><option value="0.08">۸٪</option></select>
+            <small class="field-help">اگر قیمتِ تازه از این حد پایین‌تر برود، خروج آزمایشی بررسی می‌شود.</small>
+          </label>
+          <label class="select-label" for="pilotTakeProfit">هدف سود هر موقعیت
+            <select id="pilotTakeProfit"><option value="0">خاموش</option><option value="0.04">۴٪</option><option value="0.06" selected>۶٪</option><option value="0.08">۸٪</option><option value="0.12">۱۲٪</option></select>
+            <small class="field-help">با رسیدن قیمتِ تازه به این هدف، خروج آزمایشی بررسی می‌شود.</small>
+          </label>
         </div>
-        <button id="pilotApplyCapital" class="btn secondary full-width" type="button">ساخت حساب تمرینی</button>
+        <p class="field-help risk-rule-note">این قواعد فقط وقتی مدیریت خودکار روشن و برنامه باز و آنلاین باشد، در هر نوبت دریافت قیمت بررسی می‌شوند؛ سفارش شرطی در صرافی ثبت نمی‌کنند.</p>
+        <button id="pilotSaveSettings" class="btn secondary full-width" type="button">ذخیره قوانین بدون پاک‌کردن معاملات</button>
+        <button id="pilotApplyCapital" class="btn ghost full-width" type="button">ساخت مجدد حساب تمرینی با سرمایه جدید</button>
       </article>
       <article class="panel pilot-console">
         <div class="panel-topline"><div><p class="eyebrow">داشبورد حساب</p><h2>وضعیت سرمایه</h2></div><span id="pilotModeLabel" class="count-tag">آمادهٔ شروع</span></div>
